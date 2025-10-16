@@ -1,0 +1,46 @@
+import express from 'express'
+import cors from 'cors'
+
+import authRoutes from "./src/routes/auth.routes.js";
+import userRoutes from "./src/routes/user.routes.js";
+import employeeRoutes from "./src/routes/employee.routes.js";
+import payrollRoutes from "./src/routes/payroll.routes.js";
+import patientRoutes from "./src/routes/patient.routes.js";
+import appointmentRoutes from "./src/routes/appointment.routes.js";
+import medicalRecordRoutes from "./src/routes/medicalRecord.routes.js";
+import medicineRoutes from "./src/routes/medicine.routes.js";
+import medicineImportRoutes from "./src/routes/medicineImport.routes.js";
+import purchaseTransactionRoutes from "./src/routes/purchaseTransaction.routes.js";
+import invoiceRoutes from "./src/routes/invoice.routes.js";
+import paymentRoutes from "./src/routes/payment.routes.js";
+
+const app = express()
+
+app.use(cors())
+app.use(express.json())
+
+app.get('/', (req, res)=>{
+  console.log(req.headers)
+  res.send('<h1>Backend here!</h1>')
+})
+
+// Sử dụng routes
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/employees", employeeRoutes);
+app.use("/api/payrolls", payrollRoutes);
+app.use("/api/patients", patientRoutes);
+app.use("/api/appointments", appointmentRoutes);
+app.use("/api/medical-records", medicalRecordRoutes);
+app.use("/api/medicines", medicineRoutes);
+app.use("/api/medicine-imports", medicineImportRoutes);
+app.use("/api/purchase-transactions", purchaseTransactionRoutes);
+app.use("/api/invoices", invoiceRoutes);
+app.use("/api/payments", paymentRoutes);
+
+app.use((err, req, res, next) => {
+  console.error('Unhandled:', err)
+  res.status(500).json({ error: 'Internal server error' })
+})
+
+export default app

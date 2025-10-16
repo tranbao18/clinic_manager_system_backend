@@ -1,0 +1,38 @@
+import UserDAO from '../dao/user.dao.js';
+import EmployeeDAO from '../dao/employee.dao.js';
+
+export default class AuthController {
+  // register: Tạo NV (tạm chưa có shift_schedule), sau đó cấp Acc cho NV vừa tạo
+  static async register(req, res) {
+    try {
+      const { role, employee } = req.body;
+      
+      // Tạo nhân viên trước khi tạo tài khoản cho NV
+      const createdEmployee = await EmployeeDAO.createEmployee(employee);
+      // Tạo tài khoản cho NV
+      const createdUser = await UserDAO.register(role, createdEmployee._id);
+
+      return res.status(201).json({ user: createdUser, employee: createdEmployee });
+    } catch (err) {
+      console.error('AuthController.register error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  static async login(req, res) {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) return res.status(400).json({ message: 'Cần nhập đủ Username và Password' });
+      const result = await UserDAO.login(username, password);
+
+      // Lấy thông tin nhân viên vừa đăng nhập
+      const employee = result.user.employee_id ? await EmployeeDAO.findById(result.user.employee_id) : null;
+      const employeeObj = employee ? (employee.toObject ? employee.toObject() : employee) : null;
+      
+      return res.status(200).json({ user: result.user, token: result.token, employee: employeeObj });
+    } catch (err) {
+      console.error('AuthController.login error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+}
