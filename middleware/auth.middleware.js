@@ -1,0 +1,21 @@
+import jwt from 'jsonwebtoken';
+const authMiddleware = (roles = []) => {
+  if (typeof roles === 'string') roles = [roles];
+  return (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return res.status(401).json({ message: 'No token' });
+    const parts = authHeader.split(' ');
+    if (parts.length !== 2) return res.status(401).json({ message: 'Invalid token format' });
+    const token = parts[1];
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET || 'secretkey');
+      req.user = payload;
+      if (roles.length && !roles.includes(payload.role)) return res.status(403).json({ message: 'Forbidden' });
+      next();
+    } catch (err) {
+      return res.status(401).json({ message: 'Invalid token' });
+    }
+  };
+};
+
+export default authMiddleware;

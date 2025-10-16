@@ -1,0 +1,16 @@
+import express from 'express';
+const router = express.Router();
+
+import ctrl from '../controllers/employee.controller.js';
+import auth from '../middleware/auth.middleware.js';
+import validate from '../utils/validate.js';
+import validator from '../validators/employee.validator.js';
+
+router.post('/', auth("Admin"),
+  validator.createEmployee, validate, ctrl.create);
+router.get('/', auth("Admin") , ctrl.findAll);
+router.get('/:id', auth("Admin"), ctrl.findById);
+router.put('/:id', auth("Admin"), validator.updateEmployee, validate, ctrl.update);
+router.delete('/:id', auth("Admin"), ctrl.delete);
+
+export default router;
