@@ -1,12 +1,16 @@
 import Employee from "../models/employee.model.js";
+import BaseDAO from './base.dao.js';
 
 let employeeModel = null;
 
-export default class EmployeeDAO {
+export default class EmployeeDAO extends BaseDAO {
   static async injectDB(conn) {
     if (employeeModel) return;
     employeeModel = Employee;
     return;
+  }
+  constructor() {
+    super(Employee);
   }
 
   // Tạo employee từ front-end input (tạm chưa có shift_schedule)

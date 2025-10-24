@@ -1,11 +1,16 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import BaseDAO from './base.dao.js';
 
 let usersModel = null;
 
-export default class UserDAO {
-  static async injectDB(conn) {
+class UserDAO extends BaseDAO {
+  constructor() {
+    super(User);
+  }
+
+  async injectDB(conn) {
     if (usersModel) return;
     usersModel = User;
     return;
@@ -98,3 +103,4 @@ export default class UserDAO {
     return usersModel.findById(id).select('-password_hash').exec();
   }
 }
+export default new UserDAO();
