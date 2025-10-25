@@ -5,9 +5,14 @@ class UserController {
   async create(req, res) {
     try {
       let data = req.body;
-      data.password_hash = await bcrypt.hash(data.password_hash, 10);
+      const hashedPassword = await bcrypt.hash(data.password, 10);
 
-      const result = await dao.create(data);
+      const result = await dao.create({
+        username: data.username,
+        password_hash: hashedPassword,
+        role: data.role,
+        employee_id: data.employee_id,
+      });
       res.status(201).json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
