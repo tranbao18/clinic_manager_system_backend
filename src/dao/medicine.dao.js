@@ -1,7 +1,7 @@
 import Medicine from '../models/medicine.model.js';
 import BaseDAO from './base.dao.js';
-export default class MedicineDAO extends BaseDAO {
-  static async injectDB(conn) {
+class MedicineDAO extends BaseDAO {
+  async injectDB(conn) {
     // initialize DAO with DB connection if needed (Mongoose models are already imported)
     // kept for API compatibility: call this from src/config/db.js
     return;
@@ -11,3 +11,5 @@ export default class MedicineDAO extends BaseDAO {
     super(Medicine);
   }
 }
+
+export default new MedicineDAO()

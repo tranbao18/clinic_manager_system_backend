@@ -1,8 +1,8 @@
 import Invoice from '../models/invoice.model.js';
 import BaseDAO from './base.dao.js';
 
-export default class InvoiceDAO extends BaseDAO {
-  static async injectDB(conn) {
+class InvoiceDAO extends BaseDAO {
+  async injectDB(conn) {
     // initialize DAO with DB connection if needed (Mongoose models are already imported)
     // kept for API compatibility: call this from src/config/db.js
     return;
@@ -12,3 +12,5 @@ export default class InvoiceDAO extends BaseDAO {
     super(Invoice);
   }
 }
+
+export default new InvoiceDAO()

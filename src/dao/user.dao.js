@@ -40,7 +40,7 @@ class UserDAO extends BaseDAO {
     }
   }
 
-  static async register(role, employee_id) {
+  async register(role, employee_id) {
     try {
       if (!usersModel)
         throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
@@ -77,7 +77,7 @@ class UserDAO extends BaseDAO {
     }
   }
 
-  static async login(username, password) {
+  async login(username, password) {
     try {
       if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
       const user = await usersModel.findOne({ username }).exec();
@@ -87,7 +87,7 @@ class UserDAO extends BaseDAO {
 
       // Tạo Token
       const payload = { sub: user._id.toString(), username: user.username, role: user.role };
-      const token = jwt.sign(payload, process.env.JWT_SECRET || 'secretkey', { expiresIn: '7d' });
+      const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.TOKEN_EXPIRE });
       
       const userObj = user.toObject();
       delete userObj.password_hash;
@@ -98,9 +98,10 @@ class UserDAO extends BaseDAO {
     }
   }
 
-  static async findById(id) {
+  async findById(id) {
     if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
     return usersModel.findById(id).select('-password_hash').exec();
   }
 }
+
 export default new UserDAO();

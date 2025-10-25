@@ -1,9 +1,9 @@
 import UserDAO from '../dao/user.dao.js';
 import EmployeeDAO from '../dao/employee.dao.js';
 
-export default class AuthController {
+class AuthController {
   // register: Tạo NV (tạm chưa có shift_schedule), sau đó cấp Acc cho NV vừa tạo
-  static async register(req, res) {
+  async register(req, res) {
     try {
       const { role, employee } = req.body;
       
@@ -19,7 +19,7 @@ export default class AuthController {
     }
   }
 
-  static async login(req, res) {
+  async login(req, res) {
     try {
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ message: 'Cần nhập đủ Username và Password' });
@@ -36,3 +36,5 @@ export default class AuthController {
     }
   }
 }
+
+export default new AuthController();

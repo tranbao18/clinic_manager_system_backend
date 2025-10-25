@@ -1,7 +1,7 @@
 import dao from '../dao/payment.dao.js';
 
-export default class PaymentController {
-  static async create(req, res) {
+class PaymentController {
+  async create(req, res) {
     try {
       const result = await dao.create(req.body);
       res.status(201).json(result);
@@ -10,7 +10,7 @@ export default class PaymentController {
     }
   };
 
-  static async findAll(req, res) {
+  async findAll(req, res) {
     try {
       const result = await dao.findAll();
       res.json(result);
@@ -19,7 +19,7 @@ export default class PaymentController {
     }
   };
 
-  static async findById(req, res) {
+  async findById(req, res) {
     try {
       const result = await dao.findById(req.params.id);
       if (!result) return res.status(404).json({ message: 'Not found' });
@@ -29,7 +29,7 @@ export default class PaymentController {
     }
   };
 
-  static async update(req, res) {
+  async update(req, res) {
     try {
       const result = await dao.update(req.params.id, req.body);
       res.json(result);
@@ -38,7 +38,7 @@ export default class PaymentController {
     }
   };
 
-  static async remove(req, res) {
+  async remove(req, res) {
     try {
       await dao.delete(req.params.id);
       res.json({ message: 'Deleted' });
@@ -46,5 +46,6 @@ export default class PaymentController {
       res.status(500).json({ error: err.message });
     }
   };
-
 }
+
+export default new PaymentController();
