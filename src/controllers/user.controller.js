@@ -3,7 +3,7 @@ import dao from '../dao/user.dao.js';
 class UserController {
   async create(req, res) {
     try {
-      const result = await dao.create(req.body);
+      const result = await dao.register(req.body);
       res.status(201).json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
