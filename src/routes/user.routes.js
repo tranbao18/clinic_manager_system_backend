@@ -6,10 +6,10 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/user.validator.js';
 
-router.post('/', validator.createUser, validate, ctrl.create);
+router.post('/', validator.createUser(), validate, ctrl.create);
 router.get('/', ctrl.findAll);
-router.get('/:id', auth("Admin"), ctrl.findById);
-router.put('/:id', auth("Admin"), validator.updateUser, validate, ctrl.update);
-router.delete('/:id', auth("Admin"), ctrl.remove);
+router.get('/:id', ctrl.findById);
+router.put('/:id', auth("Admin"), validator.updateUser(), validate, ctrl.update);
+router.delete('/:id', ctrl.remove);
 
 export default router;
