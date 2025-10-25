@@ -1,9 +1,13 @@
 import dao from '../dao/user.dao.js';
+import bcrypt from "bcryptjs";
 
 class UserController {
   async create(req, res) {
     try {
-      const result = await dao.register(req.body);
+      let data = req.body;
+      data.password_hash = await bcrypt.hash(password_hash, 10);
+
+      const result = await dao.create(data);
       res.status(201).json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
