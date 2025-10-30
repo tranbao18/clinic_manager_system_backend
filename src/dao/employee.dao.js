@@ -18,8 +18,8 @@ class EmployeeDAO extends BaseDAO {
     try {
       if (!employeeModel) throw new Error('Employee DAO has not been initialized. Call injectDB(conn) first.');
       // bỏ shift_schedule nếu bị dính data
-      const { shift_schedule, ...payload } = data || {};
-      const doc = await employeeModel.create(payload);
+      // const { shift_schedule, ...payload } = data || {};
+      const doc = await employeeModel.create(data);
       return doc.toObject();
     } catch (e) {
       console.error('EmployeeDAO.createEmployee error:', e);

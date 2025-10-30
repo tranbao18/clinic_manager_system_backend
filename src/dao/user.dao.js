@@ -46,18 +46,19 @@ class UserDAO extends BaseDAO {
         throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
 
       // --- Tạo username và password tự động ---
-      const prefix = getPrefixByRole(role);
+      const prefix = this.getPrefixByRole(role);
       let newUsername;
       let existing;
 
       // Tạo username cho đến khi không trùng
       do {
-        const randomPart = generateRandomString(5);
+        const randomPart = this.generateRandomString(5);
         newUsername = prefix + randomPart;
         existing = await usersModel.findOne({ username: newUsername }).exec();
       } while (existing);
 
-      const newPassword = generateRandomString(9);
+      const newPassword = this.generateRandomString(9);
+      // console.log(newPassword)
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       const userDoc = await usersModel.create({
