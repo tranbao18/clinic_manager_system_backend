@@ -36,6 +36,21 @@ class AuthController {
     }
   }
 
+  async logout(req, res) {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader) return res.status(400).json({ message: 'Không có token' });
+
+      const token = authHeader.split(' ')[1];
+      const result = await UserDAO.logout(token);
+
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('AuthController.logout error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
   async getAccount(req, res) {
     try {
       const userObj = await UserDAO.findById(req.params.id);

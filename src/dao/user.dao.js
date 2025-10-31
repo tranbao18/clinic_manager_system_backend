@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import TokenBlacklist from "../models/tokenBlacklist.model.js";
 import BaseDAO from './base.dao.js';
 
 let usersModel = null;
@@ -96,6 +97,23 @@ class UserDAO extends BaseDAO {
     } catch (e) {
       console.error(`UserDAO.login error: ${e}`);
       throw e;
+    }
+  }
+
+  async logout(token) {
+    try {
+      if (!token) throw new Error('Token không hợp lệ');
+
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      await TokenBlacklist.create({
+        token,
+        expiresAt: new Date(decoded.exp * 1000),
+      });
+
+      return { message: 'Đăng xuất thành công' };
+    } catch (err) {
+      console.error('UserDAO.logout error:', err);
+      throw err;
     }
   }
 
