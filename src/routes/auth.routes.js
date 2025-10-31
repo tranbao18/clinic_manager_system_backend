@@ -7,5 +7,6 @@ router.post('/register', authCtrl.register);
 router.post('/login', authCtrl.login);
 router.post('/logout', authCtrl.logout);
 router.get('/account/:id', authCtrl.getAccount);
+router.get('/employee/:id', authCtrl.getEmployee);
 
 export default router;

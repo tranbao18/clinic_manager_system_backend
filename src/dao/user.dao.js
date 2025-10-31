@@ -121,6 +121,11 @@ class UserDAO extends BaseDAO {
     if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
     return usersModel.findById(id).select('-password_hash').exec();
   }
+
+  async findEmployAcc(employee_id) {
+    if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
+    return usersModel.findOne({ employee_id }).select('-password_hash').exec();
+  }
 }
 
 export default new UserDAO();
