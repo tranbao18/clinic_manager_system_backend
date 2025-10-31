@@ -35,6 +35,21 @@ class AuthController {
       return res.status(500).json({ error: err.message });
     }
   }
+
+  async getAccount(req, res) {
+    try {
+      const userObj = await UserDAO.findById(req.params.id);
+      if (!userObj) return res.status(404).json({ message: 'Not found' });
+
+      const employeeObj = await EmployeeDAO.findById(userObj.employee_id);
+      if (!employeeObj) return res.status(404).json({ message: 'Not found' });
+      
+      return res.status(200).json({ user: userObj, employee: employeeObj });
+    } catch (err) {
+      console.error('AuthController.login error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  }
 }
 
 export default new AuthController();
