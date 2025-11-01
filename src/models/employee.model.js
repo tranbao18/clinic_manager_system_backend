@@ -6,6 +6,7 @@ const employeeSchema = new Schema({
   dob: { type: Date },
   gender: { type: String },
   phone: { type: String },
+  address: { type: String },
   email: { type: String },
   position: { type: String },
   specialization: { type: String },
