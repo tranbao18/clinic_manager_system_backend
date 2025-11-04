@@ -11,6 +11,16 @@ class AppointmentDAO extends BaseDAO {
   constructor() {
     super(Appointment);
   }
+
+  async findDoctorAppoint(doctor_id) {
+    if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
+    return usersModel.find({ doctor_id }).exec();
+  }
+
+  async findPatientAppoint(patient_id) {
+    if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
+    return usersModel.find({ patient_id }).exec();
+  }
 }
 
 export default new AppointmentDAO()

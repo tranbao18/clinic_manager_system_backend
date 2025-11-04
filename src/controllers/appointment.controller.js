@@ -29,6 +29,26 @@ class AppointmentController {
     }
   };
 
+  async findByDocId(req, res) {
+    try {
+      const result = await dao.findDoctorAppoint(req.params.id);
+      if (!result) return res.status(404).json({ message: 'Not found' });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  async findByPatientId(req, res) {
+    try {
+      const result = await dao.findPatientAppoint(req.params.id);
+      if (!result) return res.status(404).json({ message: 'Not found' });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
   async update(req, res) {
     try {
       const result = await dao.update(req.params.id, req.body);

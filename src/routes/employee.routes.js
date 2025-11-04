@@ -8,7 +8,7 @@ import validator from '../validators/employee.validator.js';
 
 router.post('/', auth("Admin"), validator.createEmployee(), validate, ctrl.create);
 router.get('/', auth("Admin"), ctrl.findAll);
-router.get('/:id', ctrl.findById);
+router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
 router.put('/:id', auth("Admin"), validator.updateEmployee(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
 
