@@ -14,6 +14,6 @@ router.get('/doc/:id', auth(["Admin", "Doctor", "Receptionist"]), ctrl.findByDoc
 router.get('/patient/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), ctrl.findByPatientId);
 
 router.put('/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), validator.updateAppointment(), validate, ctrl.update);
-router.delete('/:id', auth("Admin", "Doctor", "Receptionist"), ctrl.remove);
+router.delete('/:id', auth(["Admin", "Doctor", "Receptionist"]), ctrl.remove);
 
 export default router;

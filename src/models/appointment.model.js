@@ -13,17 +13,15 @@ const appointmentSchema = new Schema({
   //     return d.toISOString().split('T')[0]; // yyyy-mm-dd
   //   }
   // },
-  status: { type: String, enum: ['warning','success','error'], default: 'warning' },
+  status: { type: String, enum: ['Scheduled', 'Completed', 'Cancelled'], default: 'Scheduled' },
   reason: String,
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
   }, {
   toJSON: {
     transform: (doc, ret) => {
-      const formatDate = (d) => d ? d.toISOString().split('T')[0] : null;
-      ret.appointment_date = formatDate(ret.appointment_date);
-      // ret.created_at = formatDate(ret.created_at);
-      // ret.updated_at = formatDate(ret.updated_at);
+      // Preserve full datetime; clients can format as needed
+      ret.appointment_date = ret.appointment_date ? ret.appointment_date.toISOString() : null;
       return ret;
     }
   }
