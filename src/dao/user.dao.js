@@ -59,7 +59,7 @@ class UserDAO extends BaseDAO {
       } while (existing);
 
       const newPassword = this.generateRandomString(9);
-      // console.log(newPassword)
+      
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       const userDoc = await usersModel.create({
@@ -72,6 +72,8 @@ class UserDAO extends BaseDAO {
       delete user.password_hash;
       user.generated_password = newPassword;
       
+      console.log(newUsername);
+      console.log(newPassword);
       return user;
     } catch (e) {
       console.error(`UserDAO.register error: ${e}`);
