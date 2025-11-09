@@ -7,7 +7,6 @@ export default class PatientValidator {
       body('dob').isISO8601().toDate(),
       body('gender').isIn(['Male', 'Female']),
       body('phone').optional().isMobilePhone(),
-      body('email').optional().isEmail()
     ];
   }
 

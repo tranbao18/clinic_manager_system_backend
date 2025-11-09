@@ -1,7 +1,20 @@
 import EmployeeDAO from "../dao/employee.dao.js";
 import UserDAO from "../dao/user.dao.js";
+import User from "../models/user.model.js";
 
 class ScheduleController {
+    // Map role từ User sang position tiếng Việt
+    mapRoleToPosition(role) {
+        const roleMap = {
+            "Receptionist": "Lễ tân",
+            "Doctor": "Bác sĩ",
+            "Nurse": "Y tá",
+            "Accountant": "Kế toán",
+            "Admin": "Admin"
+        };
+        return roleMap[role] || role || "N/A";
+    }
+
     // Chuẩn hóa dữ liệu shift_schedule về dạng [{ date, start, end }]
     normalizeShiftSchedule(raw) {
         const DEFAULT_START = "08:00";
@@ -63,13 +76,27 @@ class ScheduleController {
             // Nếu là Admin, lấy tất cả employees với shift_schedule
             if (userRole === "Admin") {
                 const employees = await EmployeeDAO.findAll();
-                const schedules = employees
-                    .filter((emp) => emp.shift_schedule)
-                    .map((emp) => ({
+                const employeesWithSchedule = employees.filter((emp) => emp.shift_schedule);
+                
+                // Lấy thông tin user chỉ cho các employees có schedule để tối ưu
+                const employeeIds = employeesWithSchedule.map(emp => emp._id);
+                const users = await User.find({ employee_id: { $in: employeeIds } }).select('employee_id role').exec();
+                const userMap = new Map(users.map(u => [u.employee_id?.toString(), u.role]));
+                
+                const schedules = employeesWithSchedule.map((emp) => {
+                    // Ưu tiên dùng position từ employee, fallback sang role từ user
+                    let position = emp.position;
+                    if (!position || (typeof position === 'string' && position.trim() === "")) {
+                        const empUserRole = userMap.get(emp._id.toString());
+                        position = this.mapRoleToPosition(empUserRole);
+                    }
+                    return {
                         employee_id: emp._id,
                         employee_name: emp.fullname,
+                        employee_position: position || "N/A",
                         shift_schedule: emp.shift_schedule,
-                    }));
+                    };
+                });
                 return res.json(schedules);
             }
 
@@ -86,10 +113,17 @@ class ScheduleController {
                 return res.status(404).json({ message: "Không tìm thấy nhân viên" });
             }
 
+            // Ưu tiên dùng position từ employee, fallback sang role từ user
+            let position = employee.position;
+            if (!position || (typeof position === 'string' && position.trim() === "")) {
+                position = this.mapRoleToPosition(user.role);
+            }
+
             return res.json([
                 {
                     employee_id: employee._id,
                     employee_name: employee.fullname,
+                    employee_position: position || "N/A",
                     shift_schedule: employee.shift_schedule || null,
                 },
             ]);
@@ -125,9 +159,17 @@ class ScheduleController {
                 return res.status(404).json({ message: "Không tìm thấy nhân viên" });
             }
 
+            // Lấy user để map role sang position nếu cần
+            const user = await UserDAO.findEmployAcc(employee_id);
+            let position = employee.position;
+            if ((!position || (typeof position === 'string' && position.trim() === "")) && user) {
+                position = this.mapRoleToPosition(user.role);
+            }
+
             return res.json({
                 employee_id: employee._id,
                 employee_name: employee.fullname,
+                employee_position: position || "N/A",
                 shift_schedule: employee.shift_schedule || null,
             });
         } catch (err) {
@@ -171,9 +213,17 @@ class ScheduleController {
                 updated_at: new Date(),
             });
 
+            // Lấy user để map role sang position nếu cần
+            const user = await UserDAO.findEmployAcc(employee_id);
+            let position = updated.position;
+            if ((!position || (typeof position === 'string' && position.trim() === "")) && user) {
+                position = this.mapRoleToPosition(user.role);
+            }
+
             return res.status(201).json({
                 employee_id: updated._id,
                 employee_name: updated.fullname,
+                employee_position: position || "N/A",
                 shift_schedule: updated.shift_schedule,
             });
         } catch (err) {
@@ -214,9 +264,17 @@ class ScheduleController {
                 updated_at: new Date(),
             });
 
+            // Lấy user để map role sang position nếu cần
+            const user = await UserDAO.findEmployAcc(employee_id);
+            let position = updated.position;
+            if ((!position || (typeof position === 'string' && position.trim() === "")) && user) {
+                position = this.mapRoleToPosition(user.role);
+            }
+
             return res.json({
                 employee_id: updated._id,
                 employee_name: updated.fullname,
+                employee_position: position || "N/A",
                 shift_schedule: updated.shift_schedule,
             });
         } catch (err) {
