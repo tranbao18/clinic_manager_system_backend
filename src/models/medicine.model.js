@@ -3,7 +3,7 @@ const Schema = mongoose.Schema;
 
 const medicineSchema = new Schema({
   name: String,
-  category: String,
+  category: [String], // Array of categories
   unit: String,
   price: Number,
   created_at: { type: Date, default: Date.now },
