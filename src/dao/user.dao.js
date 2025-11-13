@@ -1,10 +1,23 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import nodemailer from "nodemailer";
+
 import User from "../models/user.model.js";
 import TokenBlacklist from "../models/tokenBlacklist.model.js";
 import BaseDAO from './base.dao.js';
 
 let usersModel = null;
+
+// Tạo transporter nodemailer (dùng biến môi trường)
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,        // ví dụ: smtp.mailtrap.io hoặc smtp.gmail.com
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: process.env.SMTP_SECURE === "true", // true nếu port 465
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
 
 class UserDAO extends BaseDAO {
   constructor() {
@@ -41,7 +54,44 @@ class UserDAO extends BaseDAO {
     }
   }
 
-  async register(role, employee_id) {
+  // Hàm gửi email credentials
+  async sendCredentialsEmail(toEmail, username, password, employeeName = "") {
+    if (!toEmail) throw new Error("No recipient email provided");
+
+    const subject = "Thông tin tài khoản mới";
+    const text = `Xin chào ${employeeName || ""},
+
+  Tài khoản của bạn đã được tạo:
+  Username: ${username}
+  Password tạm thời: ${password}
+
+  Vui lòng đổi mật khẩu sau khi đăng nhập lần đầu để bảo mật.
+
+  Trân trọng,
+  Phòng IT`;
+    const html = `
+      <p>Xin chào ${employeeName || ""},</p>
+      <p>Tài khoản nhân viên của bạn là:</p>
+      <ul>
+        <li><strong>Username:</strong> ${username}</li>
+        <li><strong>Password tạm thời:</strong> ${password}</li>
+      </ul>
+      <p><em>Vui lòng đổi mật khẩu sau khi đăng nhập lần đầu để bảo mật.</em></p>
+      <p>Trân trọng,<br/>Phòng IT</p>
+    `;
+
+    const info = await transporter.sendMail({
+      from: process.env.FROM_EMAIL || process.env.SMTP_USER,
+      to: toEmail,
+      subject,
+      text,
+      html,
+    });
+
+    return info;
+  }
+
+  async register(role, employee) {
     try {
       if (!usersModel)
         throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
@@ -66,14 +116,41 @@ class UserDAO extends BaseDAO {
         username: newUsername,
         password_hash: hashedPassword,
         role,
-        employee_id,
+        employee_id: employee._id,
       });
+
+      // Lấy email employee tương ứng
+      let employeeEmail = null;
+      let employeeName = "";
+      if (employee._id) {
+        try {
+          employeeEmail = employee.email;
+          employeeName = employee.fullname || "";
+        } catch (err) {
+          console.warn("Không lấy được employee info:", err.message);
+        }
+      }
+
+      // Gửi email nếu có email
+      if (employeeEmail) {
+        try {
+          await sendCredentialsEmail(employeeEmail, newUsername, newPassword, employeeName);
+          console.info(`Credentials email sent to ${employeeEmail}`);
+        } catch (err) {
+          // Không throw lỗi để không block luồng tạo user; ghi log để admin check
+          console.error("Lỗi khi gửi tài khoản về email nhân viên:", err);
+        }
+      } else {
+        console.warn("Nhân viên không có email, không gửi được tài khoản nhân viên.");
+      }
+
       const user = userDoc.toObject();
       delete user.password_hash;
       user.generated_password = newPassword;
       
       console.log(newUsername);
       console.log(newPassword);
+
       return user;
     } catch (e) {
       console.error(`UserDAO.register error: ${e}`);

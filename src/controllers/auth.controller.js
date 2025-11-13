@@ -10,7 +10,7 @@ class AuthController {
       // Tạo nhân viên trước khi tạo tài khoản cho NV
       const createdEmployee = await EmployeeDAO.createEmployee(employee);
       // Tạo tài khoản cho NV
-      const createdUser = await UserDAO.register(role, createdEmployee._id);
+      const createdUser = await UserDAO.register(role, createdEmployee);
 
       return res.status(201).json({ user: createdUser, employee: createdEmployee });
     } catch (err) {
