@@ -65,6 +65,53 @@ class MedicineImportController {
         errors: []
       };
 
+      // Hàm parse date từ nhiều format
+      const parseDate = (dateStr) => {
+        if (!dateStr) return null;
+        
+        const str = String(dateStr).trim();
+        
+        // Nếu đã là Date object
+        if (dateStr instanceof Date) {
+          return dateStr;
+        }
+        
+        // Nếu là number (Excel date serial)
+        if (typeof dateStr === 'number') {
+          // Excel date serial number (số ngày từ 1/1/1900)
+          const excelEpoch = new Date(1899, 11, 30);
+          const date = new Date(excelEpoch.getTime() + dateStr * 24 * 60 * 60 * 1000);
+          return date;
+        }
+        
+        // Thử parse ISO format (YYYY-MM-DD)
+        if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+          return new Date(str);
+        }
+        
+        // Thử parse d/m/Y format (11/11/2025) - ưu tiên format Việt Nam
+        const dmyMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (dmyMatch) {
+          const [, day, month, year] = dmyMatch;
+          // Kiểm tra nếu day > 12 thì chắc chắn là d/m/Y, nếu không thì thử cả hai
+          if (parseInt(day) > 12) {
+            // Chắc chắn là d/m/Y
+            return new Date(year, month - 1, day);
+          } else {
+            // Có thể là d/m/Y hoặc m/d/Y, ưu tiên d/m/Y (format Việt Nam)
+            return new Date(year, month - 1, day);
+          }
+        }
+        
+        // Fallback: thử parse với Date constructor
+        const parsed = new Date(str);
+        if (!isNaN(parsed.getTime())) {
+          return parsed;
+        }
+        
+        return null;
+      };
+
       // Xử lý file Excel (.xlsx, .xls)
       if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
           file.mimetype === 'application/vnd.ms-excel') {
@@ -73,14 +120,54 @@ class MedicineImportController {
         const worksheet = workbook.Sheets[sheetName];
         const data = XLSX.utils.sheet_to_json(worksheet);
 
+        // Log để debug - chỉ log dòng đầu tiên
+        if (data.length > 0) {
+          console.log('Sample row keys:', Object.keys(data[0]));
+          console.log('Sample row data:', data[0]);
+        }
+
         imports = data.map((row, index) => {
           const medicineName = row['Tên thuốc'] || row['Thuốc'] || row['Medicine'] || row['medicine'] || '';
           const supplier = row['Nhà cung cấp'] || row['Supplier'] || row['supplier'] || '';
           const batchcode = row['Mã lô'] || row['Batchcode'] || row['batchcode'] || '';
           const quantity = row['Số lượng'] || row['Quantity'] || row['quantity'] || 0;
-          const unitPrice = row['Giá nhập'] || row['Unit Price'] || row['unit_price'] || row['Giá'] || row['Price'] || 0;
-          const expiryDate = row['Hạn sử dụng'] || row['Expiry Date'] || row['expiry_date'] || '';
-          const importDate = row['Ngày nhập'] || row['Import Date'] || row['import_date'] || '';
+          
+          // Tìm giá nhập với nhiều tên cột có thể
+          let unitPriceRaw = 0;
+          const priceKeys = ['Giá nhập', 'Giá', 'Unit Price', 'unit_price', 'Price', 'price'];
+          for (const key of priceKeys) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+              unitPriceRaw = row[key];
+              break;
+            }
+          }
+          
+          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
+          if (!unitPriceRaw || unitPriceRaw === 0) {
+            const allKeys = Object.keys(row);
+            const priceKey = allKeys.find(key => 
+              key.toLowerCase().includes('giá') || 
+              key.toLowerCase().includes('price')
+            );
+            if (priceKey) {
+              unitPriceRaw = row[priceKey];
+            }
+          }
+          
+          // Xử lý giá nhập: loại bỏ dấu phẩy phân cách hàng nghìn
+          let unitPrice = 0;
+          if (unitPriceRaw !== undefined && unitPriceRaw !== null && unitPriceRaw !== '') {
+            if (typeof unitPriceRaw === 'number') {
+              unitPrice = unitPriceRaw;
+            } else {
+              const priceStr = String(unitPriceRaw).trim();
+              const cleanedPrice = priceStr.replace(/,/g, '').replace(/\s/g, '').replace(/[^\d.]/g, '');
+              unitPrice = parseFloat(cleanedPrice) || 0;
+            }
+          }
+          
+          const expiryDateRaw = row['Hạn sử dụng'] || row['Expiry Date'] || row['expiry_date'] || '';
+          const importDateRaw = row['Ngày nhập'] || row['Import Date'] || row['import_date'] || '';
           const importerName = row['Người nhập'] || row['Importer'] || row['imported_by'] || '';
 
           return {
@@ -88,9 +175,9 @@ class MedicineImportController {
             supplier: String(supplier).trim(),
             batchcode: String(batchcode).trim(),
             quantity: parseFloat(quantity) || 0,
-            unit_price: parseFloat(unitPrice) || 0,
-            expiry_date: expiryDate,
-            import_date: importDate,
+            unit_price: unitPrice,
+            expiry_date: expiryDateRaw,
+            import_date: importDateRaw,
             importerName: String(importerName).trim(),
             rowNumber: index + 2
           };
@@ -109,9 +196,43 @@ class MedicineImportController {
           const supplier = row['Nhà cung cấp'] || row['Supplier'] || row['supplier'] || '';
           const batchcode = row['Mã lô'] || row['Batchcode'] || row['batchcode'] || '';
           const quantity = row['Số lượng'] || row['Quantity'] || row['quantity'] || 0;
-          const unitPrice = row['Giá nhập'] || row['Unit Price'] || row['unit_price'] || row['Giá'] || row['Price'] || 0;
-          const expiryDate = row['Hạn sử dụng'] || row['Expiry Date'] || row['expiry_date'] || '';
-          const importDate = row['Ngày nhập'] || row['Import Date'] || row['import_date'] || '';
+          
+          // Tìm giá nhập với nhiều tên cột có thể
+          let unitPriceRaw = 0;
+          const priceKeys = ['Giá nhập', 'Giá', 'Unit Price', 'unit_price', 'Price', 'price'];
+          for (const key of priceKeys) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+              unitPriceRaw = row[key];
+              break;
+            }
+          }
+          
+          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
+          if (!unitPriceRaw || unitPriceRaw === 0) {
+            const allKeys = Object.keys(row);
+            const priceKey = allKeys.find(key => 
+              key.toLowerCase().includes('giá') || 
+              key.toLowerCase().includes('price')
+            );
+            if (priceKey) {
+              unitPriceRaw = row[priceKey];
+            }
+          }
+          
+          // Xử lý giá nhập: loại bỏ dấu phẩy phân cách hàng nghìn
+          let unitPrice = 0;
+          if (unitPriceRaw !== undefined && unitPriceRaw !== null && unitPriceRaw !== '') {
+            if (typeof unitPriceRaw === 'number') {
+              unitPrice = unitPriceRaw;
+            } else {
+              const priceStr = String(unitPriceRaw).trim();
+              const cleanedPrice = priceStr.replace(/,/g, '').replace(/\s/g, '').replace(/[^\d.]/g, '');
+              unitPrice = parseFloat(cleanedPrice) || 0;
+            }
+          }
+          
+          const expiryDateRaw = row['Hạn sử dụng'] || row['Expiry Date'] || row['expiry_date'] || '';
+          const importDateRaw = row['Ngày nhập'] || row['Import Date'] || row['import_date'] || '';
           const importerName = row['Người nhập'] || row['Importer'] || row['imported_by'] || '';
 
           return {
@@ -119,9 +240,9 @@ class MedicineImportController {
             supplier: String(supplier).trim(),
             batchcode: String(batchcode).trim(),
             quantity: parseFloat(quantity) || 0,
-            unit_price: parseFloat(unitPrice) || 0,
-            expiry_date: expiryDate,
-            import_date: importDate,
+            unit_price: unitPrice,
+            expiry_date: expiryDateRaw,
+            import_date: importDateRaw,
             importerName: String(importerName).trim(),
             rowNumber: index + 2
           };
@@ -178,15 +299,15 @@ class MedicineImportController {
             }
           }
 
-          // Parse dates
-          const expiryDate = new Date(importData.expiry_date);
-          const importDate = new Date(importData.import_date);
+          // Parse dates với nhiều format
+          const expiryDate = parseDate(importData.expiry_date);
+          const importDate = parseDate(importData.import_date);
           
-          if (isNaN(expiryDate.getTime())) {
-            throw new Error(`Hạn sử dụng không hợp lệ: ${importData.expiry_date} (dòng ${importData.rowNumber})`);
+          if (!expiryDate || isNaN(expiryDate.getTime())) {
+            throw new Error(`Hạn sử dụng không hợp lệ: ${importData.expiry_date} (dòng ${importData.rowNumber}). Định dạng hỗ trợ: d/m/Y hoặc YYYY-MM-DD`);
           }
-          if (isNaN(importDate.getTime())) {
-            throw new Error(`Ngày nhập không hợp lệ: ${importData.import_date} (dòng ${importData.rowNumber})`);
+          if (!importDate || isNaN(importDate.getTime())) {
+            throw new Error(`Ngày nhập không hợp lệ: ${importData.import_date} (dòng ${importData.rowNumber}). Định dạng hỗ trợ: d/m/Y hoặc YYYY-MM-DD`);
           }
 
           // Tạo nhập thuốc
