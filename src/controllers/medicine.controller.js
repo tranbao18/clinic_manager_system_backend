@@ -71,11 +71,39 @@ class MedicineController {
         const worksheet = workbook.Sheets[sheetName];
         const data = XLSX.utils.sheet_to_json(worksheet);
 
+        // Log để debug - chỉ log dòng đầu tiên
+        if (data.length > 0) {
+          console.log('Sample row keys:', Object.keys(data[0]));
+          console.log('Sample row data:', data[0]);
+        }
+
         medicines = data.map((row, index) => {
           const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
           const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
           const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          const price = row['Giá'] || row['Price'] || row['price'] || 0;
+          
+          // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
+          let priceRaw = 0;
+          const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
+          for (const key of priceKeys) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+              priceRaw = row[key];
+              break;
+            }
+          }
+          
+          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
+          if (!priceRaw || priceRaw === 0) {
+            const allKeys = Object.keys(row);
+            const priceKey = allKeys.find(key => 
+              key.toLowerCase().includes('giá') || 
+              key.toLowerCase().includes('price') ||
+              key.toLowerCase().includes('gia')
+            );
+            if (priceKey) {
+              priceRaw = row[priceKey];
+            }
+          }
 
           // Xử lý category: có thể là string hoặc string phân cách bởi dấu phẩy
           let categories = [];
@@ -87,11 +115,32 @@ class MedicineController {
             }
           }
 
+          // Xử lý giá: loại bỏ dấu phẩy/phẩy chấm phân cách hàng nghìn và parse
+          let price = 0;
+          if (priceRaw !== undefined && priceRaw !== null && priceRaw !== '') {
+            // Nếu đã là số thì dùng luôn
+            if (typeof priceRaw === 'number') {
+              price = priceRaw;
+            } else {
+              // Chuyển sang string và loại bỏ các ký tự không phải số (trừ dấu chấm cho số thập phân)
+              const priceStr = String(priceRaw).trim();
+              // Loại bỏ dấu phẩy phân cách hàng nghìn (ví dụ: 42,000 -> 42000)
+              // Loại bỏ khoảng trắng và các ký tự đặc biệt
+              const cleanedPrice = priceStr.replace(/,/g, '').replace(/\s/g, '').replace(/[^\d.]/g, '');
+              price = parseFloat(cleanedPrice) || 0;
+            }
+          }
+
+          // Log để debug nếu giá = 0 (chỉ log 3 dòng đầu)
+          if (price === 0 && index < 3) {
+            console.log(`Row ${index + 2} - priceRaw:`, priceRaw, 'price:', price, 'name:', name);
+          }
+
           return {
             name: String(name).trim(),
             category: categories,
             unit: String(unit).trim(),
-            price: parseFloat(price) || 0,
+            price: price,
             rowNumber: index + 2
           };
         });
@@ -108,7 +157,29 @@ class MedicineController {
           const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
           const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
           const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          const price = row['Giá'] || row['Price'] || row['price'] || 0;
+          
+          // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
+          let priceRaw = 0;
+          const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
+          for (const key of priceKeys) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+              priceRaw = row[key];
+              break;
+            }
+          }
+          
+          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
+          if (!priceRaw || priceRaw === 0) {
+            const allKeys = Object.keys(row);
+            const priceKey = allKeys.find(key => 
+              key.toLowerCase().includes('giá') || 
+              key.toLowerCase().includes('price') ||
+              key.toLowerCase().includes('gia')
+            );
+            if (priceKey) {
+              priceRaw = row[priceKey];
+            }
+          }
 
           let categories = [];
           if (categoryStr) {
@@ -118,11 +189,27 @@ class MedicineController {
             }
           }
 
+          // Xử lý giá: loại bỏ dấu phẩy/phẩy chấm phân cách hàng nghìn và parse
+          let price = 0;
+          if (priceRaw !== undefined && priceRaw !== null && priceRaw !== '') {
+            // Nếu đã là số thì dùng luôn
+            if (typeof priceRaw === 'number') {
+              price = priceRaw;
+            } else {
+              // Chuyển sang string và loại bỏ các ký tự không phải số (trừ dấu chấm cho số thập phân)
+              const priceStr = String(priceRaw).trim();
+              // Loại bỏ dấu phẩy phân cách hàng nghìn (ví dụ: 42,000 -> 42000)
+              // Loại bỏ khoảng trắng và các ký tự đặc biệt
+              const cleanedPrice = priceStr.replace(/,/g, '').replace(/\s/g, '').replace(/[^\d.]/g, '');
+              price = parseFloat(cleanedPrice) || 0;
+            }
+          }
+
           return {
             name: String(name).trim(),
             category: categories,
             unit: String(unit).trim(),
-            price: parseFloat(price) || 0,
+            price: price,
             rowNumber: index + 2
           };
         });

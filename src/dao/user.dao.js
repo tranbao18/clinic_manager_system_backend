@@ -8,16 +8,56 @@ import BaseDAO from './base.dao.js';
 
 let usersModel = null;
 
-// Tạo transporter nodemailer (dùng biến môi trường)
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,        // ví dụ: smtp.mailtrap.io hoặc smtp.gmail.com
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: process.env.SMTP_SECURE === "true", // true nếu port 465
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+// Hàm helper để lấy và clean giá trị từ env (loại bỏ dấu ngoặc kép và trim)
+function getEnvValue(key, defaultValue = null) {
+  const value = process.env[key];
+  if (!value) return defaultValue;
+  // Loại bỏ dấu ngoặc kép ở đầu và cuối nếu có, sau đó trim
+  return value.replace(/^["']|["']$/g, '').trim();
+}
+
+// Hàm kiểm tra cấu hình SMTP có đầy đủ không
+function isSMTPConfigured() {
+  const host = getEnvValue('SMTP_HOST');
+  const user = getEnvValue('SMTP_USER');
+  const pass = getEnvValue('SMTP_PASS');
+  return !!(host && user && pass);
+}
+
+// Hàm tạo transporter nodemailer (lazy creation)
+function createTransporter() {
+  if (!isSMTPConfigured()) {
+    throw new Error(
+      "SMTP chưa được cấu hình. Vui lòng kiểm tra các biến môi trường: SMTP_HOST, SMTP_USER, SMTP_PASS"
+    );
+  }
+
+  const host = getEnvValue('SMTP_HOST');
+  const port = Number(getEnvValue('SMTP_PORT')) || 587;
+  const secure = getEnvValue('SMTP_SECURE') === "true";
+  const user = getEnvValue('SMTP_USER');
+  const pass = getEnvValue('SMTP_PASS');
+
+  console.log(`📧 Đang cấu hình SMTP: ${host}:${port} (secure: ${secure})`);
+
+  return nodemailer.createTransport({
+    host: host,
+    port: port,
+    secure: secure, // true nếu port 465
+    auth: {
+      user: user,
+      pass: pass,
+    },
+    // Thêm timeout và retry options
+    connectionTimeout: 10000, // 10 seconds
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+    // Thêm tls options để tránh lỗi certificate
+    tls: {
+      rejectUnauthorized: false, // Chấp nhận self-signed certificates (cho testing)
+    },
+  });
+}
 
 class UserDAO extends BaseDAO {
   constructor() {
@@ -58,6 +98,13 @@ class UserDAO extends BaseDAO {
   async sendCredentialsEmail(toEmail, username, password, employeeName = "") {
     if (!toEmail) throw new Error("No recipient email provided");
 
+    // Kiểm tra cấu hình SMTP trước khi gửi
+    if (!isSMTPConfigured()) {
+      throw new Error(
+        "SMTP chưa được cấu hình. Vui lòng kiểm tra file .env và đảm bảo có đủ: SMTP_HOST, SMTP_USER, SMTP_PASS"
+      );
+    }
+
     const subject = "Thông tin tài khoản mới";
     const text = `Xin chào ${employeeName || ""},
 
@@ -80,15 +127,43 @@ class UserDAO extends BaseDAO {
       <p>Trân trọng,<br/>Phòng IT</p>
     `;
 
-    const info = await transporter.sendMail({
-      from: process.env.FROM_EMAIL || process.env.SMTP_USER,
-      to: toEmail,
-      subject,
-      text,
-      html,
-    });
+    try {
+      const transporter = createTransporter();
+      const fromEmail = getEnvValue('FROM_EMAIL') || getEnvValue('SMTP_USER');
+      
+      const info = await transporter.sendMail({
+        from: fromEmail,
+        to: toEmail,
+        subject,
+        text,
+        html,
+      });
 
-    return info;
+      return info;
+    } catch (err) {
+      // Cải thiện error message
+      const host = getEnvValue('SMTP_HOST');
+      const port = getEnvValue('SMTP_PORT') || '587';
+      
+      if (err.code === "ECONNREFUSED") {
+        throw new Error(
+          `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
+          `Vui lòng kiểm tra lại cấu hình SMTP hoặc đảm bảo SMTP server đang chạy. ` +
+          `Lỗi chi tiết: ${err.message}`
+        );
+      } else if (err.code === "EAUTH") {
+        throw new Error(
+          `Xác thực SMTP thất bại. Vui lòng kiểm tra lại SMTP_USER và SMTP_PASS trong file .env. ` +
+          `Đảm bảo bạn đang dùng App Password nếu dùng Gmail.`
+        );
+      } else if (err.code === "ETIMEDOUT" || err.code === "ESOCKET") {
+        throw new Error(
+          `Timeout khi kết nối đến SMTP server ${host}:${port}. ` +
+          `Vui lòng kiểm tra kết nối mạng hoặc firewall.`
+        );
+      }
+      throw err;
+    }
   }
 
   // Hàm gửi email credentials
@@ -171,14 +246,16 @@ class UserDAO extends BaseDAO {
       // Gửi email nếu có email
       if (employeeEmail) {
         try {
-          await sendCredentialsEmail(employeeEmail, newUsername, newPassword, employeeName);
-          console.info(`Credentials email sent to ${employeeEmail}`);
+          await this.sendCredentialsEmail(employeeEmail, newUsername, newPassword, employeeName);
+          console.info(`✅ Credentials email sent successfully to ${employeeEmail}`);
         } catch (err) {
           // Không throw lỗi để không block luồng tạo user; ghi log để admin check
-          console.error("Lỗi khi gửi tài khoản về email nhân viên:", err);
+          console.error("❌ Lỗi khi gửi tài khoản về email nhân viên:", err.message || err);
+          console.error("   Chi tiết:", err);
+          console.warn(`⚠️  Tài khoản đã được tạo nhưng không gửi được email. Username: ${newUsername}, Password: ${newPassword}`);
         }
       } else {
-        console.warn("Nhân viên không có email, không gửi được tài khoản nhân viên.");
+        console.warn("⚠️  Nhân viên không có email, không gửi được tài khoản nhân viên.");
       }
 
       const user = userDoc.toObject();
