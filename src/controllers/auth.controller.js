@@ -17,7 +17,7 @@ class AuthController {
       console.error('AuthController.register error:', err);
       return res.status(500).json({ error: err.message });
     }
-  }
+  };
 
   async login(req, res) {
     try {
@@ -34,7 +34,7 @@ class AuthController {
       console.error('AuthController.login error:', err);
       return res.status(500).json({ error: err.message });
     }
-  }
+  };
 
   async logout(req, res) {
     try {
@@ -49,7 +49,7 @@ class AuthController {
       console.error('AuthController.logout error:', err);
       return res.status(500).json({ error: err.message });
     }
-  }
+  };
 
   async getEmployee(req, res) {
     try {
@@ -64,7 +64,7 @@ class AuthController {
       console.error('AuthController.login error:', err);
       return res.status(500).json({ error: err.message });
     }
-  }
+  };
 
   async getAccount(req, res) {
     try {
@@ -79,7 +79,16 @@ class AuthController {
       console.error('AuthController.login error:', err);
       return res.status(500).json({ error: err.message });
     }
-  }
+  };
+
+  async resetpass(req, res) {
+    try {
+      const result = await UserDAO.resetPassword(req.params.id);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
 }
 
 export default new AuthController();

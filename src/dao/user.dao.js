@@ -350,7 +350,8 @@ class UserDAO extends BaseDAO {
     const hashedNew = await bcrypt.hash(newPassword, 10);
     await usersModel.findByIdAndUpdate(
       userId,
-      { password_hash: hashedNew }
+      { password_hash: hashedNew },
+      { new: true }
     );
 
     // Lấy email và fullname nhân viên

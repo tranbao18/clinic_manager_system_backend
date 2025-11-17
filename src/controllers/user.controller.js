@@ -55,6 +55,16 @@ class UserController {
       res.status(500).json({ error: err.message });
     }
   };
+
+  async changepass(req, res) {
+    try {
+      const { oldPassword, newPassword } = req.body;
+      const result = await dao.changePassword(req.params.id, oldPassword, newPassword);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
 }
 
 export default new UserController();
