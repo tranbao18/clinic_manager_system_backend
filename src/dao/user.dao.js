@@ -192,15 +192,47 @@ class UserDAO extends BaseDAO {
       <p>Trân trọng,<br/>Phòng IT</p>
     `;
 
-    const info = await transporter.sendMail({
-      from: process.env.FROM_EMAIL || process.env.SMTP_USER,
-      to: toEmail,
-      subject,
-      text,
-      html,
-    });
+    try {
+      const transporter = createTransporter();
+      const fromEmail = getEnvValue('FROM_EMAIL') || getEnvValue('SMTP_USER');
+      
+      console.log(`📧 Sending reset password email to: ${toEmail}`);
+      const info = await transporter.sendMail({
+        from: fromEmail,
+        to: toEmail,
+        subject,
+        text,
+        html,
+      });
 
-    return info;
+      console.log(`✅ Reset password email sent successfully. MessageId: ${info.messageId}`);
+      return info;
+    } catch (err) {
+      // Cải thiện error message
+      const host = getEnvValue('SMTP_HOST');
+      const port = getEnvValue('SMTP_PORT') || '587';
+      
+      console.error(`❌ Error sending reset password email to ${toEmail}:`, err);
+      
+      if (err.code === "ECONNREFUSED") {
+        throw new Error(
+          `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
+          `Vui lòng kiểm tra lại cấu hình SMTP hoặc đảm bảo SMTP server đang chạy. ` +
+          `Lỗi chi tiết: ${err.message}`
+        );
+      } else if (err.code === "EAUTH") {
+        throw new Error(
+          `Xác thực SMTP thất bại. Vui lòng kiểm tra lại SMTP_USER và SMTP_PASS trong file .env. ` +
+          `Đảm bảo bạn đang dùng App Password nếu dùng Gmail.`
+        );
+      } else if (err.code === "ETIMEDOUT" || err.code === "ESOCKET") {
+        throw new Error(
+          `Timeout khi kết nối đến SMTP server ${host}:${port}. ` +
+          `Vui lòng kiểm tra kết nối mạng hoặc firewall.`
+        );
+      }
+      throw err;
+    }
   }
 
   async register(role, employee) {
@@ -363,19 +395,29 @@ class UserDAO extends BaseDAO {
     }
 
     if (!email) {
-      console.warn("Không tìm thấy email nhân viên để gửi mật khẩu reset.");
+      console.warn("⚠️ Không tìm thấy email nhân viên để gửi mật khẩu reset.");
+      return {
+        message: "Reset mật khẩu thành công. Lưu ý: Không tìm thấy email nhân viên để gửi mật khẩu mới.",
+        password: newPassword, // Trả về password để admin có thể thông báo thủ công
+      };
     } else {
       try {
+        console.log(`📧 Đang gửi email reset password cho ${fullname} (${email})`);
         await this.sendRePassEmail(email, user.username, newPassword, fullname);
-        console.info("Password reset đã được gửi");
+        console.info("✅ Password reset email đã được gửi thành công");
+        return {
+          message: "Reset mật khẩu thành công. Mật khẩu mới đã được gửi qua email.",
+        };
       } catch (err) {
-        console.error("Lỗi gửi email reset mật khẩu:", err);
+        console.error("❌ Lỗi gửi email reset mật khẩu:", err);
+        // Vẫn trả về thành công nhưng có cảnh báo về email
+        return {
+          message: `Reset mật khẩu thành công. Tuy nhiên, không thể gửi email: ${err.message}`,
+          password: newPassword, // Trả về password để admin có thể thông báo thủ công
+          emailError: err.message,
+        };
       }
     }
-
-    return {
-      message: "Reset mật khẩu thành công",
-    };
   }
 }
 
