@@ -91,6 +91,43 @@ class UserDAO extends BaseDAO {
     return info;
   }
 
+  // Hàm gửi email credentials
+  async sendRePassEmail(toEmail, username, password, employeeName = "") {
+    if (!toEmail) throw new Error("No recipient email provided");
+
+    const subject = "Thông tin tài khoản mới";
+    const text = `Xin chào ${employeeName || ""},
+
+  Mật khẩu của bạn đã được cấp lại:
+  Username: ${username}
+  Password đã cấp lại: ${password}
+
+  Vui lòng đổi mật khẩu sau khi đăng nhập lần đầu để bảo mật.
+
+  Trân trọng,
+  Phòng IT`;
+    const html = `
+      <p>Xin chào ${employeeName || ""},</p>
+      <p>Mật khẩu của bạn đã được cấp lại:</p>
+      <ul>
+        <li><strong>Username:</strong> ${username}</li>
+        <li><strong>Password đã cấp lại:</strong> ${password}</li>
+      </ul>
+      <p><em>Vui lòng đổi mật khẩu sau khi đăng nhập lần đầu để bảo mật.</em></p>
+      <p>Trân trọng,<br/>Phòng IT</p>
+    `;
+
+    const info = await transporter.sendMail({
+      from: process.env.FROM_EMAIL || process.env.SMTP_USER,
+      to: toEmail,
+      subject,
+      text,
+      html,
+    });
+
+    return info;
+  }
+
   async register(role, employee) {
     try {
       if (!usersModel)
@@ -204,6 +241,63 @@ class UserDAO extends BaseDAO {
   async findEmployAcc(employee_id) {
     if (!usersModel) throw new Error('Users DAO has not been initialized. Call injectDB(conn) first.');
     return usersModel.findOne({ employee_id }).select('-password_hash').exec();
+  }
+
+  async changePassword(userId, oldPassword, newPassword) {
+    if (!usersModel) throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
+
+    const user = await usersModel.findById(userId).exec();
+    if (!user) throw new Error("User không tồn tại");
+    // Kiểm tra mật khẩu cũ
+    const match = await bcrypt.compare(oldPassword, user.password_hash);
+    if (!match) throw new Error("Mật khẩu cũ không đúng");
+    // Hash mật khẩu mới
+    const hashedNew = await bcrypt.hash(newPassword, 10);
+
+    await usersModel.findByIdAndUpdate(
+      userId,
+      { password_hash: hashedNew },
+      { new: true }
+    );
+    return { message: "Đổi mật khẩu thành công" };
+  }
+
+  async resetPassword(userId) {
+    if (!usersModel) throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
+
+    const user = await usersModel.findById(userId).populate("employee_id").exec();
+    if (!user) throw new Error("User không tồn tại");
+
+    // Tạo mật khẩu mới
+    const newPassword = this.generateRandomString(9);
+    const hashedNew = await bcrypt.hash(newPassword, 10);
+    await usersModel.findByIdAndUpdate(
+      userId,
+      { password_hash: hashedNew }
+    );
+
+    // Lấy email và fullname nhân viên
+    let email = null;
+    let fullname = "";
+    if (user.employee_id) {
+      email = user.employee_id.email;
+      fullname = user.employee_id.fullname || "";
+    }
+
+    if (!email) {
+      console.warn("Không tìm thấy email nhân viên để gửi mật khẩu reset.");
+    } else {
+      try {
+        await this.sendRePassEmail(email, user.username, newPassword, fullname);
+        console.info("Password reset đã được gửi");
+      } catch (err) {
+        console.error("Lỗi gửi email reset mật khẩu:", err);
+      }
+    }
+
+    return {
+      message: "Reset mật khẩu thành công",
+    };
   }
 }
 
