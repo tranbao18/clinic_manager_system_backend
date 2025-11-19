@@ -8,6 +8,7 @@ const invoiceSchema = new Schema({
   status: { type: String, enum: ['Unpaid','Paid','Partial'], default: 'Unpaid' },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('Invoice', invoiceSchema);

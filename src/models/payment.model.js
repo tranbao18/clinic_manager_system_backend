@@ -7,6 +7,7 @@ const paymentSchema = new Schema({
   amount: Number,
   date: Date,
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('Payment', paymentSchema);

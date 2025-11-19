@@ -17,6 +17,7 @@ const medicalRecordSchema = new Schema({
   notes: String,
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('MedicalRecord', medicalRecordSchema);

@@ -12,6 +12,7 @@ const medicineImportSchema = new Schema({
   import_date: Date,
   imported_by: { type: Schema.Types.ObjectId, ref: 'Employee' },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('MedicineImport', medicineImportSchema);

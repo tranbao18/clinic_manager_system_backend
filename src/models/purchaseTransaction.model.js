@@ -8,6 +8,7 @@ const purchaseTransactionSchema = new Schema({
   date: Date,
   accountant_id: { type: Schema.Types.ObjectId, ref: 'Employee' },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('PurchaseTransaction', purchaseTransactionSchema);

@@ -293,9 +293,9 @@ class ScheduleController {
                 return res.status(404).json({ message: "Không tìm thấy nhân viên" });
             }
 
-            // Xóa shift_schedule (set về null)
+            // Xóa shift_schedule (set về mảng rỗng)
             await EmployeeDAO.update(employee_id, {
-                shift_schedule: null,
+                shift_schedule: [],
                 updated_at: new Date(),
             });
 

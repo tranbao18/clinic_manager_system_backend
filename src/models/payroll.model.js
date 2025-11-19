@@ -10,6 +10,7 @@ const payrollSchema = new Schema({
   paydate: Date,
   accountant_id: { type: Schema.Types.ObjectId, ref: 'Employee' },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.model('Payroll', payrollSchema);

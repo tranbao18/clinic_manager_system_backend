@@ -16,6 +16,7 @@ const patientSchema = new Schema({
   medical_history: [historySchema],
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.models.Patient || mongoose.model('Patient', patientSchema);

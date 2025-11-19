@@ -9,12 +9,15 @@ export default class BaseDAO {
     this.model = model;
   }
 
-  async findAll() {
-    return await this.model.find();
+  async findAll(filter = {}) {
+    if (filter.disabled === undefined) {
+      filter.disabled = false;
+    }
+    return await this.model.find(filter);
   }
 
   async findById(id) {
-    return await this.model.findById(id);
+    return await this.model.findOne({ _id: id, disabled: false });
   }
 
   async create(data) {
@@ -26,6 +29,10 @@ export default class BaseDAO {
   }
 
   async delete(id) {
-    return await this.model.findByIdAndDelete(id);
+    return await this.model.findByIdAndUpdate(
+      id,
+      { disabled: true },
+      { new: true }
+    );
   }
 }

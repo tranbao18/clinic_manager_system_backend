@@ -17,6 +17,7 @@ const appointmentSchema = new Schema({
   reason: String,
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
   }, {
   toJSON: {
     transform: (doc, ret) => {

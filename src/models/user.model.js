@@ -8,6 +8,7 @@ const userSchema = new Schema({
   employee_id: { type: Schema.Types.ObjectId, ref: 'Employee' },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 });
 
 export default mongoose.models.User || mongoose.model('User', userSchema);

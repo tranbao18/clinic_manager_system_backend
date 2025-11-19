@@ -13,6 +13,7 @@ const employeeSchema = new Schema({
   shift_schedule: { type: Schema.Types.Mixed }, // keep as mixed
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
+  disabled: { type: Boolean, default: false },
 }, {
   toJSON: {
     transform: (doc, ret) => {
