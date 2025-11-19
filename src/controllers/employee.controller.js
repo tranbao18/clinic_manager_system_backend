@@ -1,4 +1,5 @@
 import dao from '../dao/employee.dao.js';
+import UserDao from '../dao/user.dao.js';
 
 class EmployeeController {
   async create(req, res) {
@@ -40,7 +41,10 @@ class EmployeeController {
 
   async remove(req, res) {
     try {
+      const remove = await UserDao.findEmployAcc(req.params.id);
       await dao.delete(req.params.id);
+      await UserDao.delete(remove._id);
+      
       res.json({ message: 'Deleted' });
     } catch (err) {
       res.status(500).json({ error: err.message });
