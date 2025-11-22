@@ -14,7 +14,12 @@ class MedicineController {
 
   async findAll(req, res) {
     try {
-      const result = await dao.findAll();
+      // Truyền query params vào dao để hỗ trợ filter disabled
+      const filter = {};
+      if (req.query.disabled !== undefined) {
+        filter.disabled = req.query.disabled === 'true';
+      }
+      const result = await dao.findAll(filter);
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
