@@ -11,8 +11,13 @@ class MedicineImportDAO extends BaseDAO {
     super(MedicineImport);
   }
 
-  async findAll() {
-    const results = await this.model.find()
+  async findAll(filter = {}) {
+    // Hỗ trợ filter disabled giống BaseDAO
+    if (filter.disabled === undefined) {
+      filter.disabled = false;
+    }
+    
+    const results = await this.model.find(filter)
       .populate({
         path: 'medicine_id',
         select: 'name category unit price',
