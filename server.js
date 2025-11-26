@@ -14,6 +14,7 @@ import medicineImportRoutes from "./src/routes/medicineImport.routes.js";
 import purchaseTransactionRoutes from "./src/routes/purchaseTransaction.routes.js";
 import invoiceRoutes from "./src/routes/invoice.routes.js";
 import paymentRoutes from "./src/routes/payment.routes.js";
+import financialRoutes from "./src/routes/financial.route.js";
 
 const app = express()
 
@@ -39,6 +40,7 @@ app.use("/api/medicine-imports", medicineImportRoutes);
 app.use("/api/purchase-transactions", purchaseTransactionRoutes);
 app.use("/api/invoices", invoiceRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/financials", financialRoutes);
 
 app.use((err, req, res, next) => {
   console.error('Unhandled:', err)
