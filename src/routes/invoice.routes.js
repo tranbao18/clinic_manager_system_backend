@@ -6,9 +6,10 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/invoice.validator.js';
 
-router.post('/', auth(["Admin", "Accountant"]), validator.createInvoice(), validate, ctrl.create);
+router.post('/', auth(["Admin", "Accountant", "Doctor"]), validator.createInvoice(), validate, ctrl.create);
 router.get('/', auth(["Admin", "Accountant"]) , ctrl.findAll);
-router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
+router.get('/patient/:id', auth(["Admin", "Accountant", "Doctor"]), ctrl.findByPatientId);
+router.get('/:id', auth(["Admin", "Accountant", "Doctor"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updateInvoice(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
 

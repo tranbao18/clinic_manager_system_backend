@@ -46,6 +46,16 @@ class InvoiceController {
       res.status(500).json({ error: err.message });
     }
   };
+  
+  async findByPatientId(req, res) {
+    try {
+      const result = await dao.findByPatientId(req.params.id);
+      if (!result) return res.status(404).json({ message: 'Not found' });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
 }
 
 export default new InvoiceController();

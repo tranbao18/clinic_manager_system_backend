@@ -15,6 +15,7 @@ class MedicalRecordDAO extends BaseDAO {
     return await this.model.find({ patient_id })
       .populate('doctor_id', 'fullname')
       .populate('appointment_id')
+      .populate('patient_id')
       .populate('prescriptions.medicine_id', 'name unit price')
       .sort({ created_at: -1 })
       .exec();

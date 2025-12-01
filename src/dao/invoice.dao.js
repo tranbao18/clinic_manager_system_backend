@@ -11,6 +11,12 @@ class InvoiceDAO extends BaseDAO {
   constructor() {
     super(Invoice);
   }
+  
+  async findByPatientId(id) {
+    return await this.model.findOne({ patient_id: id, disabled: false })
+                           .populate('appointment_id')
+                           .populate('patient_id');
+  }
 }
 
 export default new InvoiceDAO()
