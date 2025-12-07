@@ -17,7 +17,18 @@ const authMiddleware = (roles = []) => {
 
       const payload = jwt.verify(token, process.env.JWT_SECRET);
       req.user = payload;
-      if (roles.length && !roles.includes(payload.role)) return res.status(403).json({ message: 'Không có quyền truy cập' });
+      if (roles.length && !roles.includes(payload.role)) {
+        console.log('❌ Access denied:', {
+          userRole: payload.role,
+          requiredRoles: roles,
+          userId: payload.userId || payload._id
+        });
+        return res.status(403).json({
+          message: 'Không có quyền truy cập',
+          userRole: payload.role,
+          requiredRoles: roles
+        });
+      }
       next();
     } catch (err) {
       return res.status(401).json({ message: 'Token không hợp lệ' });

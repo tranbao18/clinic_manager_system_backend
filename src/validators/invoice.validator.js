@@ -16,4 +16,10 @@ export default class InvoiceValidator {
       body('status').optional().isIn(['Unpaid', 'Paid', 'Partial'])
     ];
   }
+
+  static createFromMedicalRecord() {
+    return [
+      param('medicalRecordId').isMongoId().withMessage('Medical record ID không hợp lệ')
+    ];
+  }
 }

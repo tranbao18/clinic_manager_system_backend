@@ -12,7 +12,7 @@ class MedicalRecordDAO extends BaseDAO {
   }
 
   async findByPatientId(patient_id) {
-    return await this.model.find({ patient_id })
+    return await this.model.find({ patient_id, disabled: false })
       .populate('doctor_id', 'fullname')
       .populate('appointment_id')
       .populate('patient_id')

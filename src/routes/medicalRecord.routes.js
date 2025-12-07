@@ -11,6 +11,7 @@ router.get('/', auth(["Admin", "Doctor", "Receptionist", "Nurse"]) , ctrl.findAl
 router.get('/patient/:id', auth(["Admin", "Doctor", "Receptionist", "Nurse"]), ctrl.findByPatientId);
 router.get('/:id', auth(["Admin", "Doctor", "Receptionist", "Nurse"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Doctor"]), validator.updateMedicalRecord(), validate, ctrl.update);
-router.delete('/:id', auth("Admin"), ctrl.remove);
+// Cho phép cả Admin và Doctor xóa hồ sơ y tế để đồng bộ với quyền trên frontend
+router.delete('/:id', auth(["Admin", "Doctor"]), ctrl.remove);
 
 export default router;

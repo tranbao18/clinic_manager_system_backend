@@ -14,6 +14,7 @@ import medicineImportRoutes from "./src/routes/medicineImport.routes.js";
 import purchaseTransactionRoutes from "./src/routes/purchaseTransaction.routes.js";
 import invoiceRoutes from "./src/routes/invoice.routes.js";
 import paymentRoutes from "./src/routes/payment.routes.js";
+import vnpayRoutes from "./src/routes/vnpay.routes.js";
 import financialRoutes from "./src/routes/financial.route.js";
 
 const app = express()
@@ -21,7 +22,7 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-app.get('/', (req, res)=>{
+app.get('/', (req, res) => {
   console.log(req.headers)
   res.send('<h1>Backend here!</h1>')
 })
@@ -39,6 +40,8 @@ app.use("/api/medicines", medicineRoutes);
 app.use("/api/medicine-imports", medicineImportRoutes);
 app.use("/api/purchase-transactions", purchaseTransactionRoutes);
 app.use("/api/invoices", invoiceRoutes);
+// VNPay routes phải đăng ký trước paymentRoutes để tránh conflict với route /:id
+app.use("/api/payments", vnpayRoutes); // VNPay routes (không cần auth cho vnpay-return và vnpay-ipn)
 app.use("/api/payments", paymentRoutes);
 app.use("/api/financials", financialRoutes);
 
