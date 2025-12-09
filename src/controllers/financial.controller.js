@@ -1,6 +1,54 @@
 import FinancialDAO from "../dao/financial.dao.js";
 
 class FinancialController {
+  // =======================================
+  // LẤY TỒN KHO TỪNG LOẠI DƯỢC PHẨM
+  // =======================================
+  async getMedicineInventory(req, res) {
+    try {
+      const list = await FinancialDAO.getMedicineInventoryList();
+      return res.json({
+        success: true,
+        data: list
+      });
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ success: false });
+    }
+  }
+
+  // =======================================
+  // TỔNG SỐ LƯỢNG TỒN KHO (tất cả thuốc)
+  // =======================================
+  async getTotalMedicineQuantity(req, res) {
+    try {
+      const total = await FinancialDAO.getTotalMedicineQuantity();
+      return res.json({
+        success: true,
+        total_quantity: total
+      });
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ success: false });
+    }
+  }
+
+  // =======================================
+  // TỔNG GIÁ TRỊ TỒN KHO
+  // =======================================
+  async getTotalMedicineValue(req, res) {
+    try {
+      const total = await FinancialDAO.getTotalMedicineValue();
+      return res.json({
+        success: true,
+        total_value: total
+      });
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ success: false });
+    }
+  }
+
   // ==================================================
   // 1) API thu – chi theo ngày
   // ==================================================

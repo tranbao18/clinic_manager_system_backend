@@ -8,7 +8,8 @@ export default class EmployeeValidator {
       body('gender').isIn(['Male', 'Female']),
       body('phone').optional().isMobilePhone(),
       body('email').optional().isEmail(),
-      body('position').isString().notEmpty()
+      body('position').isString().notEmpty(),
+      body('basic_salary').isFloat({ gt: 0 }).notEmpty(),
     ];
   }
 

@@ -5,6 +5,75 @@ import PurchaseTransaction from '../models/purchaseTransaction.model.js';
 import Payroll from '../models/payroll.model.js';
 
 class FinancialDAO {
+  // =======================
+  // TỒN KHO TỪNG LOẠI THUỐC
+  // =======================
+  async getMedicineInventoryList() {
+    return await MedicineImport.aggregate([
+      { $match: { disabled: false } },
+      {
+        $group: {
+          _id: "$medicine_id",
+          total_remaining: { $sum: "$remaining" },
+          total_value: { $sum: { $multiply: ["$remaining", "$unit_price"] } }
+        }
+      },
+      {
+        $lookup: {
+          from: "medicines",
+          localField: "_id",
+          foreignField: "_id",
+          as: "medicine"
+        }
+      },
+      { $unwind: "$medicine" },
+      {
+        $project: {
+          _id: 0,
+          medicine_id: "$medicine._id",
+          name: "$medicine.name",
+          unit: "$medicine.unit",
+          total_remaining: 1,
+          total_value: 1
+        }
+      }
+    ]);
+  }
+
+  // ==========================
+  // TỔNG TẤT CẢ SỐ LƯỢNG TỒN KHO
+  // ==========================
+  async getTotalMedicineQuantity() {
+    const result = await MedicineImport.aggregate([
+      { $match: { disabled: false } },
+      {
+        $group: {
+          _id: null,
+          total_remaining: { $sum: "$remaining" }
+        }
+      }
+    ]);
+
+    return result[0]?.total_remaining || 0;
+  }
+
+  // ==========================
+  // TỔNG GIÁ TRỊ TỒN KHO
+  // ==========================
+  async getTotalMedicineValue() {
+    const result = await MedicineImport.aggregate([
+      { $match: { disabled: false } },
+      {
+        $group: {
+          _id: null,
+          total_value: { $sum: { $multiply: ["$remaining", "$unit_price"] } }
+        }
+      }
+    ]);
+
+    return result[0]?.total_value || 0;
+  }
+
   // ==========================
   // 1) Thu - Chi theo ngày
   // ==========================

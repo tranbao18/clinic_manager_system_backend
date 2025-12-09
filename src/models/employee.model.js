@@ -10,6 +10,7 @@ const employeeSchema = new Schema({
   email: { type: String },
   position: { type: String },
   specialization: { type: String },
+  basic_salary: Number,
   shift_schedule: { type: Schema.Types.Mixed }, // keep as mixed
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },

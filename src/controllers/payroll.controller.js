@@ -47,12 +47,13 @@ class PayrollController {
     }
   };
 
-  // Method 1: gửi bảng lương nhân viên đơn lẻ
+  //------------------------------------------------
+  // 1) Gửi bảng lương theo employee_id (tháng hiện tại)
+  //------------------------------------------------
   async sendPayrollToEmployee(req, res) {
     try {
       const { employee_id } = req.params;
-
-      const result = await PayrollDAO.sendMonthlyPayrollEmail(employee_id);
+      const result = await dao.sendMonthlyPayrollEmail(employee_id);
 
       res.json({
         message: "Gửi mail thành công",
@@ -61,18 +62,19 @@ class PayrollController {
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
-  };
+  }
 
-  // Method 2: gửi bảng lương hàng loạt
+  //------------------------------------------------
+  // 2) Gửi bảng lương hàng loạt theo employee_id
+  //------------------------------------------------
   async sendPayrollBulk(req, res) {
     try {
-      const { employee_ids } = req.body; // dạng array
+      const { employee_ids } = req.body;
 
-      if (!Array.isArray(employee_ids) || employee_ids.length === 0) {
+      if (!Array.isArray(employee_ids) || employee_ids.length === 0)
         return res.status(400).json({ message: "Danh sách employee_ids không hợp lệ" });
-      }
 
-      const results = await PayrollDAO.sendBulkMonthlyPayroll(employee_ids);
+      const results = await dao.sendBulkMonthlyPayroll(employee_ids);
 
       res.json({
         message: "Hoàn tất gửi mail bảng lương",
@@ -81,7 +83,45 @@ class PayrollController {
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
-  };
+  }
+
+  //------------------------------------------------
+  // 3) Gửi bảng lương theo payroll_id
+  //------------------------------------------------
+  async sendPayrollById(req, res) {
+    try {
+      const { payroll_id } = req.params;
+      const result = await dao.sendPayrollByPayrollId(payroll_id);
+
+      res.json({
+        message: "Gửi mail bảng lương thành công",
+        detail: result,
+      });
+    } catch (err) {
+      res.status(400).json({ message: err.message });
+    }
+  }
+
+  //------------------------------------------------
+  // 4) Gửi hàng loạt theo payroll_id
+  //------------------------------------------------
+  async sendPayrollBulkById(req, res) {
+    try {
+      const { payroll_ids } = req.body;
+
+      if (!Array.isArray(payroll_ids) || payroll_ids.length === 0)
+        return res.status(400).json({ message: "Danh sách payroll_ids không hợp lệ" });
+
+      const results = await dao.sendBulkPayrollByIds(payroll_ids);
+
+      res.json({
+        message: "Hoàn tất gửi email bảng lương",
+        results,
+      });
+    } catch (err) {
+      res.status(400).json({ message: err.message });
+    }
+  }
 }
 
 export default new PayrollController();
