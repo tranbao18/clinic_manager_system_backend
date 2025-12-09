@@ -166,6 +166,73 @@ class PayrollDAO extends BaseDAO {
 
     return results;
   }
+
+  // Gửi email cho payroll cụ thể (theo payroll_id)
+  async sendPayrollEmailByPayrollId(payrollId) {
+    try {
+      if (!isSMTPConfigured()) {
+        throw new Error("SMTP chưa cấu hình.");
+      }
+
+      // Lấy payroll với thông tin employee
+      const payroll = await Payroll.findById(payrollId).populate("employee_id");
+
+      if (!payroll) {
+        throw new Error("Không tìm thấy bảng lương.");
+      }
+
+      const employee = payroll.employee_id;
+      if (!employee) {
+        throw new Error("Không tìm thấy thông tin nhân viên.");
+      }
+
+      if (!employee.email) {
+        throw new Error("Nhân viên không có email.");
+      }
+
+      const email = employee.email;
+      const name = employee.fullname || "Nhân viên";
+
+      // Lấy thông tin tháng/năm từ paydate
+      const paydate = payroll.paydate ? new Date(payroll.paydate) : new Date();
+      const month = paydate.getMonth() + 1;
+      const year = paydate.getFullYear();
+
+      // Format số tiền với dấu phẩy
+      const formatCurrency = (amount) => {
+        return amount ? amount.toLocaleString('vi-VN') : '0';
+      };
+
+      const html = `
+        <h3>Bảng lương tháng ${month}/${year}</h3>
+        <p>Xin chào <b>${name}</b>,</p>
+        <p>Bảng lương của bạn đã được cập nhật. Dưới đây là thông tin chi tiết:</p>
+        <ul>
+          <li><strong>Lương cơ bản:</strong> ${formatCurrency(payroll.basic_salary)} VND</li>
+          <li><strong>Thưởng:</strong> ${formatCurrency(payroll.bonus || 0)} VND</li>
+          <li><strong>Khấu trừ:</strong> ${formatCurrency(payroll.deductions || 0)} VND</li>
+          <li><strong>Lương thực nhận:</strong> <strong style="color: #2563eb;">${formatCurrency(payroll.net_salary)} VND</strong></li>
+        </ul>
+        <p>Ngày thanh toán: ${paydate.toLocaleDateString('vi-VN')}</p>
+        <p>Trân trọng,<br/>Phòng Kế Toán</p>
+      `;
+
+      const transporter = createTransporter();
+      const fromEmail = getEnvValue('FROM_EMAIL') || getEnvValue('SMTP_USER');
+
+      await transporter.sendMail({
+        from: fromEmail,
+        to: email,
+        subject: `Bảng lương tháng ${month}/${year} - Đã cập nhật`,
+        html,
+      });
+
+      return { success: true, message: `Đã gửi email cho ${name}` };
+    } catch (err) {
+      console.error("❌ Lỗi sendPayrollEmailByPayrollId:", err);
+      throw err;
+    }
+  }
 }
 
 export default new PayrollDAO();

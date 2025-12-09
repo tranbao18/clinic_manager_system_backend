@@ -7,7 +7,8 @@ import validate from '../utils/validate.js';
 import validator from '../validators/payment.validator.js';
 
 router.post('/', auth(["Admin", "Accountant"]), validator.createPayment(), validate, ctrl.create);
-router.get('/', auth(["Admin", "Accountant"]) , ctrl.findAll);
+router.get('/', auth(["Admin", "Accountant"]), ctrl.findAll);
+router.get('/invoice/:invoiceId', auth(["Admin", "Accountant"]), ctrl.findByInvoiceId); // Phải đặt trước /:id để tránh conflict
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updatePayment(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);

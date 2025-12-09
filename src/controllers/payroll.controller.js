@@ -31,8 +31,45 @@ class PayrollController {
 
   async update(req, res) {
     try {
-      const result = await dao.update(req.params.id, req.body);
-      res.json(result);
+      const { id } = req.params;
+      const { sendEmail } = req.query; // Query param để bật/tắt gửi email
+
+      // Cập nhật payroll
+      const result = await dao.update(id, req.body);
+
+      // Tự động gửi email nếu sendEmail=true (mặc định là true)
+      const shouldSendEmail = sendEmail !== 'false';
+
+      if (shouldSendEmail && result) {
+        try {
+          // Gửi email với payroll đã cập nhật
+          await dao.sendPayrollEmailByPayrollId(id);
+
+          const resultObj = result.toObject ? result.toObject() : (result._doc || result);
+          return res.json({
+            ...resultObj,
+            emailSent: true,
+            message: "Cập nhật lương thành công và đã gửi email cho nhân viên"
+          });
+        } catch (emailError) {
+          // Nếu gửi email thất bại, vẫn trả về kết quả cập nhật nhưng có cảnh báo
+          console.error("❌ Lỗi gửi email sau khi cập nhật lương:", emailError);
+          const resultObj = result.toObject ? result.toObject() : (result._doc || result);
+          return res.json({
+            ...resultObj,
+            emailSent: false,
+            emailError: emailError.message,
+            message: "Cập nhật lương thành công nhưng không thể gửi email"
+          });
+        }
+      }
+
+      const resultObj = result.toObject ? result.toObject() : (result._doc || result);
+      res.json({
+        ...resultObj,
+        emailSent: false,
+        message: "Cập nhật lương thành công"
+      });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -53,6 +90,7 @@ class PayrollController {
   async sendPayrollToEmployee(req, res) {
     try {
       const { employee_id } = req.params;
+
       const result = await dao.sendMonthlyPayrollEmail(employee_id);
 
       res.json({

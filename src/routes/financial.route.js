@@ -1,6 +1,6 @@
 import express from "express";
 import FinancialController from "../controllers/financial.controller.js";
-import authMiddleware from "../middleware/auth.js";
+import authMiddleware from "../../middleware/auth.middleware.js";
 
 const router = express.Router();
 
