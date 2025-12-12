@@ -1,12 +1,12 @@
-import FinancialDAO from "../dao/financial.dao.js";
+import ReportDAO from "../dao/report.dao.js";
 
-class FinancialController {
+class ReportController {
   // =======================================
   // LẤY TỒN KHO TỪNG LOẠI DƯỢC PHẨM
   // =======================================
   async getMedicineInventory(req, res) {
     try {
-      const list = await FinancialDAO.getMedicineInventoryList();
+      const list = await ReportDAO.getMedicineInventoryList();
       return res.json({
         success: true,
         data: list
@@ -22,7 +22,7 @@ class FinancialController {
   // =======================================
   async getTotalMedicineQuantity(req, res) {
     try {
-      const total = await FinancialDAO.getTotalMedicineQuantity();
+      const total = await ReportDAO.getTotalMedicineQuantity();
       return res.json({
         success: true,
         total_quantity: total
@@ -38,7 +38,7 @@ class FinancialController {
   // =======================================
   async getTotalMedicineValue(req, res) {
     try {
-      const total = await FinancialDAO.getTotalMedicineValue();
+      const total = await ReportDAO.getTotalMedicineValue();
       return res.json({
         success: true,
         total_value: total
@@ -59,7 +59,7 @@ class FinancialController {
       const end = new Date(endDate);
       end.setHours(23, 59, 59);
 
-      const data = await FinancialDAO.getFinancialSummary(start, end);
+      const data = await ReportDAO.getFinancialSummary(start, end);
 
       return res.json({
         success: true,
@@ -82,7 +82,7 @@ class FinancialController {
       const end = new Date(endDate);
       end.setHours(23, 59, 59);
 
-      const data = await FinancialDAO.getFinancialSummaryByMonth(start, end);
+      const data = await ReportDAO.getFinancialSummaryByMonth(start, end);
 
       return res.json({
         success: true,
@@ -107,7 +107,7 @@ class FinancialController {
       const end = new Date(`${endYear}-12-31`);
       end.setHours(23, 59, 59);
 
-      const data = await FinancialDAO.getFinancialSummaryByYear(start, end);
+      const data = await ReportDAO.getFinancialSummaryByYear(start, end);
 
       return res.json({
         success: true,
@@ -133,7 +133,7 @@ class FinancialController {
       end.setHours(23, 59, 59);
 
       const { income, medicineCost, payrollCost } =
-        await FinancialDAO.getFinancialSummary(start, end);
+        await ReportDAO.getFinancialSummary(start, end);
 
       // Convert về object dạng key/value ngày => số tiền
       const mapToObj = (arr) =>
@@ -185,11 +185,11 @@ class FinancialController {
         end.setHours(23, 59, 59);
 
         const { income, medicineCost, payrollCost } =
-        await FinancialDAO.getFinancialSummaryByMonth(start, end);
+        await ReportDAO.getFinancialSummaryByMonth(start, end);
 
-        const incomeMap = FinancialDAO.mapByKey(income);
-        const medicineMap = FinancialDAO.mapByKey(medicineCost);
-        const payrollMap = FinancialDAO.mapByKey(payrollCost);
+        const incomeMap = ReportDAO.mapByKey(income);
+        const medicineMap = ReportDAO.mapByKey(medicineCost);
+        const payrollMap = ReportDAO.mapByKey(payrollCost);
 
         const result = {}; // YYYY-MM → data
 
@@ -233,11 +233,11 @@ class FinancialController {
         end.setHours(23, 59, 59);
 
         const { income, medicineCost, payrollCost } =
-        await FinancialDAO.getFinancialSummaryByYear(start, end);
+        await ReportDAO.getFinancialSummaryByYear(start, end);
 
-        const incomeMap = FinancialDAO.mapByKey(income);
-        const medicineMap = FinancialDAO.mapByKey(medicineCost);
-        const payrollMap = FinancialDAO.mapByKey(payrollCost);
+        const incomeMap = ReportDAO.mapByKey(income);
+        const medicineMap = ReportDAO.mapByKey(medicineCost);
+        const payrollMap = ReportDAO.mapByKey(payrollCost);
 
         const result = {}; // YYYY → data
 
@@ -269,4 +269,4 @@ class FinancialController {
   }
 }
 
-export default new FinancialController();
+export default new ReportController();

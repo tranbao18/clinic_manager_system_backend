@@ -4,7 +4,7 @@ import MedicineImport from '../models/medicineImport.model.js';
 import PurchaseTransaction from '../models/purchaseTransaction.model.js';
 import Payroll from '../models/payroll.model.js';
 
-class FinancialDAO {
+class ReportDAO {
   // =======================
   // TỒN KHO TỪNG LOẠI THUỐC
   // =======================
@@ -235,4 +235,4 @@ class FinancialDAO {
   }
 }
 
-export default new FinancialDAO();
+export default new ReportDAO();

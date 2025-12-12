@@ -1,5 +1,5 @@
 import express from "express";
-import FinancialController from "../controllers/financial.controller.js";
+import ReportController from "../controllers/report.controller.js";
 import authMiddleware from "../../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -7,49 +7,49 @@ const router = express.Router();
 router.get(
   "/medicine/inventory",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getMedicineInventory
+  ReportController.getMedicineInventory
 );
 router.get(
   "/medicine/inventory/quantity",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getTotalMedicineQuantity
+  ReportController.getTotalMedicineQuantity
 );
 router.get(
   "/medicine/inventory/value",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getTotalMedicineValue
+  ReportController.getTotalMedicineValue
 );
 
 router.get(
   "/cashflow",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getCashflow
+  ReportController.getCashflow
 );
 router.get(
   "/cashflow/month",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getCashflowByMonth
+  ReportController.getCashflowByMonth
 );
 router.get(
   "/cashflow/year",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getCashflowByYear
+  ReportController.getCashflowByYear
 );
 
 router.get(
   "/profit-loss/daily",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getProfitLossDaily
+  ReportController.getProfitLossDaily
 );
 router.get(
   "/profit-loss/monthly",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getProfitLossMonthly
+  ReportController.getProfitLossMonthly
 );
 router.get(
   "/profit-loss/yearly",
   authMiddleware(["Admin", "Accountant"]),
-  FinancialController.getProfitLossYearly
+  ReportController.getProfitLossYearly
 );
 
 export default router;
