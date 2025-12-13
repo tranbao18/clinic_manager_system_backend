@@ -6,6 +6,7 @@ const userSchema = new Schema({
   password_hash: { type: String, required: true },
   role: { type: String, enum: ['Admin','Doctor','Nurse','Receptionist','Accountant'], default: 'Receptionist' },
   employee_id: { type: Schema.Types.ObjectId, ref: 'Employee' },
+  patient_id: { type: Schema.Types.ObjectId, ref: 'Patient' },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
   disabled: { type: Boolean, default: false },

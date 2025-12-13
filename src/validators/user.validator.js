@@ -8,7 +8,8 @@ export default class UserValidator {
       body('role')
         .optional()
         .isIn(['Admin', 'Doctor', 'Nurse', 'Receptionist', 'Accountant']),
-      body('employee_id').optional().isMongoId()
+      body('employee_id').optional().isMongoId(),
+      body('patient_id').optional().isMongoId()
     ];
   }
 
@@ -18,7 +19,8 @@ export default class UserValidator {
       body('role')
         .optional()
         .isIn(['Admin', 'Doctor', 'Nurse', 'Receptionist', 'Accountant']),
-      body('employee_id').optional().isMongoId()
+      body('employee_id').optional().isMongoId(),
+      body('patient_id').optional().isMongoId()
     ];
   }
 }
