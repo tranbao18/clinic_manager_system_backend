@@ -18,7 +18,8 @@ export default class EmployeeValidator {
       param('id').isMongoId(),
       body('phone').optional().isMobilePhone(),
       body('email').optional().isEmail(),
-      body('position').optional().isString()
+      body('position').optional().isString(),
+      body('basic_salary').optional().isFloat({ gt: 0 })
     ];
   }
 }

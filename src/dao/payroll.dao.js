@@ -18,7 +18,9 @@ function isSMTPConfigured() {
 
 function createTransporter() {
   if (!isSMTPConfigured()) {
-    throw new Error("SMTP chưa được cấu hình.");
+    throw new Error(
+      "SMTP chưa được cấu hình. Vui lòng kiểm tra các biến môi trường: SMTP_HOST, SMTP_USER, SMTP_PASS"
+    );
   }
 
   const host = getEnvValue('SMTP_HOST');
@@ -32,6 +34,11 @@ function createTransporter() {
     port,
     secure,
     auth: { user, pass },
+    // Thêm timeout và retry options
+    connectionTimeout: 10000, // 10 seconds
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+    // Thêm tls options để tránh lỗi certificate
     tls: { rejectUnauthorized: false },
   });
 }
@@ -43,6 +50,19 @@ class PayrollDAO extends BaseDAO {
 
   constructor() {
     super(Payroll);
+  }
+
+  // Override findAll để populate employee_id
+  async findAll(filter = {}) {
+    if (filter.disabled === undefined) {
+      filter.disabled = false;
+    }
+    return await Payroll.find(filter).populate("employee_id");
+  }
+
+  // Override findById để populate employee_id
+  async findById(id) {
+    return await Payroll.findOne({ _id: id, disabled: false }).populate("employee_id");
   }
 
   //---------------------------------------------
@@ -96,39 +116,87 @@ class PayrollDAO extends BaseDAO {
   // 3) HÀM DÙNG CHUNG ĐỂ GỬI EMAIL
   //---------------------------------------------
   async _sendEmailForPayroll(payroll) {
-    const employee = payroll.employee_id;
-    if (!employee.email) throw new Error("Nhân viên không có email.");
+    try {
+      if (!isSMTPConfigured()) {
+        throw new Error("SMTP chưa cấu hình.");
+      }
 
-    const email = employee.email;
-    const name = employee.fullname || "Nhân viên";
+      const employee = payroll.employee_id;
+      if (!employee) {
+        throw new Error("Không tìm thấy thông tin nhân viên.");
+      }
 
-    const date = new Date(payroll.paydate);
-    const month = date.getMonth() + 1;
-    const year = date.getFullYear();
+      if (!employee.email) {
+        throw new Error("Nhân viên không có email.");
+      }
 
-    const html = `
-      <h3>Bảng lương tháng ${month}/${year}</h3>
-      <p>Xin chào <b>${name}</b>,</p>
-      <ul>
-        <li><strong>Lương cơ bản:</strong> ${payroll.basic_salary} VND</li>
-        <li><strong>Thưởng:</strong> ${payroll.bonus} VND</li>
-        <li><strong>Khấu trừ:</strong> ${payroll.deductions} VND</li>
-        <li><strong>Lương thực nhận:</strong> ${payroll.net_salary} VND</li>
-      </ul>
-      <p>Trân trọng,<br>Phòng Kế Toán</p>
-    `;
+      const email = employee.email;
+      const name = employee.fullname || "Nhân viên";
 
-    const transporter = createTransporter();
-    const fromEmail = getEnvValue("FROM_EMAIL") || getEnvValue("SMTP_USER");
+      // Lấy thông tin tháng/năm từ paydate
+      const paydate = payroll.paydate ? new Date(payroll.paydate) : new Date();
+      const month = paydate.getMonth() + 1;
+      const year = paydate.getFullYear();
 
-    await transporter.sendMail({
-      from: fromEmail,
-      to: email,
-      subject: `Bảng lương tháng ${month}/${year}`,
-      html,
-    });
+      // Format số tiền với dấu phẩy
+      const formatCurrency = (amount) => {
+        return amount ? amount.toLocaleString('vi-VN') : '0';
+      };
 
-    return { success: true, message: `Đã gửi email cho ${name}` };
+      const html = `
+        <h3>Bảng lương tháng ${month}/${year}</h3>
+        <p>Xin chào <b>${name}</b>,</p>
+        <p>Bảng lương của bạn đã được cập nhật. Dưới đây là thông tin chi tiết:</p>
+        <ul>
+          <li><strong>Lương cơ bản:</strong> ${formatCurrency(payroll.basic_salary)} VND</li>
+          <li><strong>Thưởng:</strong> ${formatCurrency(payroll.bonus || 0)} VND</li>
+          <li><strong>Khấu trừ:</strong> ${formatCurrency(payroll.deductions || 0)} VND</li>
+          <li><strong>Lương thực nhận:</strong> <strong style="color: #2563eb;">${formatCurrency(payroll.net_salary)} VND</strong></li>
+        </ul>
+        <p>Ngày thanh toán: ${paydate.toLocaleDateString('vi-VN')}</p>
+        <p>Trân trọng,<br/>Phòng Kế Toán</p>
+      `;
+
+      const transporter = createTransporter();
+      const fromEmail = getEnvValue("FROM_EMAIL") || getEnvValue("SMTP_USER");
+
+      await transporter.sendMail({
+        from: fromEmail,
+        to: email,
+        subject: `Bảng lương tháng ${month}/${year}`,
+        html,
+      });
+
+      // Cập nhật emailSent vào database cho payroll cụ thể
+      await Payroll.findByIdAndUpdate(payroll._id, { emailSent: true });
+
+      return { success: true, message: `Đã gửi email cho ${name}` };
+    } catch (err) {
+      console.error("❌ Lỗi _sendEmailForPayroll:", err);
+
+      // Cải thiện error message
+      const host = getEnvValue('SMTP_HOST');
+      const port = getEnvValue('SMTP_PORT') || '587';
+
+      if (err.code === "ECONNREFUSED") {
+        throw new Error(
+          `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
+          `Vui lòng kiểm tra lại cấu hình SMTP hoặc đảm bảo SMTP server đang chạy.`
+        );
+      } else if (err.code === "EAUTH") {
+        throw new Error(
+          `Xác thực SMTP thất bại. Vui lòng kiểm tra lại SMTP_USER và SMTP_PASS trong file .env. ` +
+          `Đảm bảo bạn đang dùng App Password nếu dùng Gmail.`
+        );
+      } else if (err.code === "ETIMEDOUT" || err.code === "ESOCKET") {
+        throw new Error(
+          `Timeout khi kết nối đến SMTP server ${host}:${port}. ` +
+          `Vui lòng kiểm tra kết nối mạng hoặc firewall.`
+        );
+      }
+
+      throw err;
+    }
   }
 
   //---------------------------------------------
@@ -227,9 +295,34 @@ class PayrollDAO extends BaseDAO {
         html,
       });
 
+      // Cập nhật emailSent vào database
+      await Payroll.findByIdAndUpdate(payrollId, { emailSent: true });
+
       return { success: true, message: `Đã gửi email cho ${name}` };
     } catch (err) {
       console.error("❌ Lỗi sendPayrollEmailByPayrollId:", err);
+
+      // Cải thiện error message
+      const host = getEnvValue('SMTP_HOST');
+      const port = getEnvValue('SMTP_PORT') || '587';
+
+      if (err.code === "ECONNREFUSED") {
+        throw new Error(
+          `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
+          `Vui lòng kiểm tra lại cấu hình SMTP hoặc đảm bảo SMTP server đang chạy.`
+        );
+      } else if (err.code === "EAUTH") {
+        throw new Error(
+          `Xác thực SMTP thất bại. Vui lòng kiểm tra lại SMTP_USER và SMTP_PASS trong file .env. ` +
+          `Đảm bảo bạn đang dùng App Password nếu dùng Gmail.`
+        );
+      } else if (err.code === "ETIMEDOUT" || err.code === "ESOCKET") {
+        throw new Error(
+          `Timeout khi kết nối đến SMTP server ${host}:${port}. ` +
+          `Vui lòng kiểm tra kết nối mạng hoặc firewall.`
+        );
+      }
+
       throw err;
     }
   }

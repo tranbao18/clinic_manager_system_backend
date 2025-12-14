@@ -1,4 +1,5 @@
 import dao from '../dao/medicine.dao.js';
+import MedicineImport from '../models/medicineImport.model.js';
 import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
@@ -20,7 +21,39 @@ class MedicineController {
         filter.disabled = req.query.disabled === 'true';
       }
       const result = await dao.findAll(filter);
-      res.json(result);
+
+      // Tính số lượng còn lại cho mỗi thuốc từ medicine-imports
+      const medicinesWithInventory = await Promise.all(
+        result.map(async (medicine) => {
+          // Với lean(), medicine đã là plain object
+          const medicineId = medicine._id;
+
+          const inventory = await MedicineImport.aggregate([
+            {
+              $match: {
+                medicine_id: medicineId,
+                disabled: false,
+                remaining: { $gt: 0 }
+              }
+            },
+            {
+              $group: {
+                _id: null,
+                total_remaining: { $sum: '$remaining' }
+              }
+            }
+          ]);
+
+          const totalRemaining = inventory.length > 0 ? inventory[0].total_remaining : 0;
+
+          return {
+            ...medicine,
+            total_remaining: totalRemaining
+          };
+        })
+      );
+
+      res.json(medicinesWithInventory);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -70,7 +103,7 @@ class MedicineController {
 
       // Xử lý file Excel (.xlsx, .xls)
       if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-          file.mimetype === 'application/vnd.ms-excel') {
+        file.mimetype === 'application/vnd.ms-excel') {
         const workbook = XLSX.read(file.buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
@@ -86,7 +119,7 @@ class MedicineController {
           const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
           const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
           const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          
+
           // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
           let priceRaw = 0;
           const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
@@ -96,12 +129,12 @@ class MedicineController {
               break;
             }
           }
-          
+
           // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
           if (!priceRaw || priceRaw === 0) {
             const allKeys = Object.keys(row);
-            const priceKey = allKeys.find(key => 
-              key.toLowerCase().includes('giá') || 
+            const priceKey = allKeys.find(key =>
+              key.toLowerCase().includes('giá') ||
               key.toLowerCase().includes('price') ||
               key.toLowerCase().includes('gia')
             );
@@ -162,7 +195,7 @@ class MedicineController {
           const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
           const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
           const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          
+
           // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
           let priceRaw = 0;
           const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
@@ -172,12 +205,12 @@ class MedicineController {
               break;
             }
           }
-          
+
           // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
           if (!priceRaw || priceRaw === 0) {
             const allKeys = Object.keys(row);
-            const priceKey = allKeys.find(key => 
-              key.toLowerCase().includes('giá') || 
+            const priceKey = allKeys.find(key =>
+              key.toLowerCase().includes('giá') ||
               key.toLowerCase().includes('price') ||
               key.toLowerCase().includes('gia')
             );

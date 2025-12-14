@@ -10,6 +10,14 @@ class MedicineDAO extends BaseDAO {
   constructor() {
     super(Medicine);
   }
+
+  async findAll(filter = {}) {
+    if (filter.disabled === undefined) {
+      filter.disabled = false;
+    }
+    // Sử dụng lean() để trả về plain objects thay vì Mongoose documents
+    return await this.model.find(filter).lean();
+  }
 }
 
 export default new MedicineDAO()

@@ -29,7 +29,7 @@ const upload = multer({
 
 router.post('/', auth(["Admin", "Accountant"]), validator.createMedicineImport(), validate, ctrl.create);
 router.post('/import', auth(["Admin", "Accountant"]), upload.single('file'), ctrl.import);
-router.get('/', auth(["Admin", "Accountant"]) , ctrl.findAll);
+router.get('/', auth(["Admin", "Accountant"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updateMedicineImport(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
