@@ -184,7 +184,51 @@ class PayrollController {
       const results = {
         success: 0,
         failed: 0,
-        errors: []
+        skipped: 0, // ✅ các dòng bị bỏ qua (đã có bảng lương trong tháng đó)
+        errors: []  // vẫn giữ để frontend hiển thị chi tiết (kể cả skipped/failed)
+      };
+
+      // Hàm escape regex để tránh ký tự đặc biệt trong email/tên
+      const escapeRegex = (str = "") =>
+        String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      // Hàm chuẩn hóa key header: bỏ dấu tiếng Việt, khoảng trắng, ký tự đặc biệt, về lowercase
+      const normalizeKey = (key = "") =>
+        String(key)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+
+      // Tạo map { normalizedKey -> originalKey } cho từng dòng
+      const buildKeyMap = (row) => {
+        const map = {};
+        Object.keys(row || {}).forEach((k) => {
+          map[normalizeKey(k)] = k;
+        });
+        return map;
+      };
+
+      // Lấy giá trị theo danh sách alias header, không phụ thuộc hoa/thường, dấu, khoảng trắng
+      const getValueByAliases = (row, keyMap, aliases = []) => {
+        if (!row) return undefined;
+        // 1. Thử khớp chính xác theo normalized key
+        for (const alias of aliases) {
+          const normAlias = normalizeKey(alias);
+          if (keyMap[normAlias] !== undefined) {
+            return row[keyMap[normAlias]];
+          }
+        }
+        // 2. Thử khớp "chứa" (includes) để bắt các header variant
+        const keys = Object.keys(keyMap);
+        for (const alias of aliases) {
+          const normAlias = normalizeKey(alias);
+          const foundNormKey = keys.find((k) => k.includes(normAlias));
+          if (foundNormKey) {
+            return row[keyMap[foundNormKey]];
+          }
+        }
+        return undefined;
       };
 
       // Hàm parse ngày tháng
@@ -233,71 +277,99 @@ class PayrollController {
         const workbook = XLSX.read(file.buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const data = XLSX.utils.sheet_to_json(worksheet);
 
-        if (data.length > 0) {
-          console.log('Sample row keys:', Object.keys(data[0]));
-          console.log('Sample row data:', data[0]);
+        // Đọc dạng mảng 2D để tự xác định dòng header, bỏ qua dòng tiêu đề như "DỮ LIỆU IMPORT..."
+        const rows = XLSX.utils.sheet_to_json(worksheet, {
+          header: 1,
+          defval: "",
+        });
+
+        if (rows.length === 0) {
+          return res.status(400).json({ error: 'File không chứa dữ liệu hợp lệ' });
         }
 
-        payrolls = data.map((row, index) => {
-          // Tìm tên nhân viên hoặc email
-          const employeeName = row['Tên nhân viên'] || row['Tên'] || row['Họ tên'] ||
-            row['Employee Name'] || row['employee_name'] || row['name'] || '';
-          const employeeEmail = row['Email'] || row['Email nhân viên'] ||
-            row['employee_email'] || row['email'] || '';
+        // Tìm dòng header: có ít nhất cột tên/email + lương
+        let headerRowIndex = -1;
+        let colIndex = {
+          name: -1,
+          email: -1,
+          basic: -1,
+          bonus: -1,
+          deductions: -1,
+          paydate: -1,
+        };
 
-          // Tìm lương cơ bản
-          let basicSalaryRaw = 0;
-          const salaryKeys = ['Lương cơ bản', 'Lương', 'Basic Salary', 'basic_salary', 'Salary', 'salary'];
-          for (const key of salaryKeys) {
-            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
-              basicSalaryRaw = row[key];
-              break;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!Array.isArray(row)) continue;
+
+          row.forEach((cell, idx) => {
+            const norm = normalizeKey(String(cell || ""));
+            if (norm.includes("tennhanvien") || norm.includes("hoten")) {
+              if (colIndex.name === -1) colIndex.name = idx;
             }
-          }
-
-          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "lương" hoặc "salary"
-          if (!basicSalaryRaw || basicSalaryRaw === 0) {
-            const allKeys = Object.keys(row);
-            const salaryKey = allKeys.find(key =>
-              key.toLowerCase().includes('lương') ||
-              key.toLowerCase().includes('salary')
-            );
-            if (salaryKey) {
-              basicSalaryRaw = row[salaryKey];
+            if (norm.includes("email")) {
+              if (colIndex.email === -1) colIndex.email = idx;
             }
-          }
-
-          // Tìm thưởng
-          let bonusRaw = row['Thưởng'] || row['Bonus'] || row['bonus'] || 0;
-          if (!bonusRaw) {
-            const allKeys = Object.keys(row);
-            const bonusKey = allKeys.find(key =>
-              key.toLowerCase().includes('thưởng') ||
-              key.toLowerCase().includes('bonus')
-            );
-            if (bonusKey) {
-              bonusRaw = row[bonusKey];
+            if (norm.includes("luongcoban") || norm === "luong" || norm.includes("salary")) {
+              if (colIndex.basic === -1) colIndex.basic = idx;
             }
-          }
-
-          // Tìm khấu trừ
-          let deductionsRaw = row['Khấu trừ'] || row['Deductions'] || row['deductions'] || 0;
-          if (!deductionsRaw) {
-            const allKeys = Object.keys(row);
-            const deductionsKey = allKeys.find(key =>
-              key.toLowerCase().includes('khấu') ||
-              key.toLowerCase().includes('deduction')
-            );
-            if (deductionsKey) {
-              deductionsRaw = row[deductionsKey];
+            if (norm.includes("thuong") || norm.includes("bonus")) {
+              if (colIndex.bonus === -1) colIndex.bonus = idx;
             }
-          }
+            if (norm.includes("khautru") || norm.includes("deduction")) {
+              if (colIndex.deductions === -1) colIndex.deductions = idx;
+            }
+            if (
+              norm.includes("ngaythanhtoan") ||
+              (norm === "ngay" && colIndex.paydate === -1) ||
+              norm.includes("paydate") ||
+              norm === "date"
+            ) {
+              if (colIndex.paydate === -1) colIndex.paydate = idx;
+            }
+          });
 
-          // Parse ngày thanh toán
-          const paydateRaw = row['Ngày thanh toán'] || row['Ngày'] || row['Paydate'] ||
-            row['paydate'] || row['Date'] || row['date'] || '';
+          // Xác nhận header hợp lệ nếu có ít nhất name/email và basic_salary
+          if (
+            (colIndex.name !== -1 || colIndex.email !== -1) &&
+            colIndex.basic !== -1
+          ) {
+            headerRowIndex = i;
+            break;
+          }
+        }
+
+        if (headerRowIndex === -1) {
+          console.error("Không tìm thấy dòng header hợp lệ trong file Excel");
+          return res.status(400).json({
+            error:
+              "Không tìm thấy dòng tiêu đề (header) hợp lệ. Vui lòng kiểm tra lại file Excel theo đúng cấu trúc mẫu.",
+          });
+        }
+
+        console.log("📄 Payroll import header row index:", headerRowIndex);
+        console.log("📄 Payroll column index:", colIndex);
+
+        // Từ dòng sau header trở đi là data
+        payrolls = [];
+        for (let i = headerRowIndex + 1; i < rows.length; i++) {
+          const row = rows[i];
+          if (!Array.isArray(row)) continue;
+
+          const employeeName =
+            (colIndex.name !== -1 ? row[colIndex.name] : "") || "";
+          const employeeEmail =
+            (colIndex.email !== -1 ? row[colIndex.email] : "") || "";
+          const basicSalaryRaw =
+            (colIndex.basic !== -1 ? row[colIndex.basic] : "") || 0;
+          const bonusRaw =
+            (colIndex.bonus !== -1 ? row[colIndex.bonus] : "") || 0;
+          const deductionsRaw =
+            (colIndex.deductions !== -1 ? row[colIndex.deductions] : "") || 0;
+          const paydateRaw =
+            (colIndex.paydate !== -1 ? row[colIndex.paydate] : "") || "";
+
           const paydate = parseDate(paydateRaw) || new Date();
 
           // Xử lý số tiền: loại bỏ dấu phẩy/phẩy chấm phân cách hàng nghìn
@@ -313,7 +385,18 @@ class PayrollController {
           const deductions = parseAmount(deductionsRaw);
           const netSalary = basicSalary + bonus - deductions;
 
-          return {
+          // Bỏ qua các dòng trống hoàn toàn
+          if (
+            !employeeName &&
+            !employeeEmail &&
+            !basicSalary &&
+            !bonus &&
+            !deductions
+          ) {
+            continue;
+          }
+
+          payrolls.push({
             employeeName: String(employeeName).trim(),
             employeeEmail: String(employeeEmail).trim(),
             basic_salary: basicSalary,
@@ -321,9 +404,10 @@ class PayrollController {
             deductions: deductions,
             net_salary: netSalary,
             paydate: paydate,
-            rowNumber: index + 2
-          };
-        });
+            // i là index 0-based trong sheet, +1 để ra số dòng thực tế trong Excel
+            rowNumber: i + 1
+          });
+        }
       }
       // Xử lý file CSV
       else if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
@@ -334,17 +418,71 @@ class PayrollController {
         });
 
         payrolls = records.map((row, index) => {
-          const employeeName = row['Tên nhân viên'] || row['Tên'] || row['Họ tên'] ||
-            row['Employee Name'] || row['employee_name'] || row['name'] || '';
-          const employeeEmail = row['Email'] || row['Email nhân viên'] ||
-            row['employee_email'] || row['email'] || '';
+          const keyMap = buildKeyMap(row);
 
-          let basicSalaryRaw = row['Lương cơ bản'] || row['Lương'] ||
-            row['Basic Salary'] || row['basic_salary'] || row['Salary'] || row['salary'] || 0;
-          let bonusRaw = row['Thưởng'] || row['Bonus'] || row['bonus'] || 0;
-          let deductionsRaw = row['Khấu trừ'] || row['Deductions'] || row['deductions'] || 0;
-          const paydateRaw = row['Ngày thanh toán'] || row['Ngày'] || row['Paydate'] ||
-            row['paydate'] || row['Date'] || row['date'] || '';
+          const employeeName =
+            getValueByAliases(row, keyMap, [
+              "Tên nhân viên",
+              "Ten nhan vien",
+              "Tên",
+              "Ten",
+              "Họ tên",
+              "Ho ten",
+              "Employee Name",
+              "employee_name",
+              "name",
+            ]) || "";
+
+          const employeeEmail =
+            getValueByAliases(row, keyMap, [
+              "Email",
+              "Email nhân viên",
+              "Email nhan vien",
+              "employee_email",
+              "email",
+            ]) || "";
+
+          let basicSalaryRaw =
+            getValueByAliases(row, keyMap, [
+              "Lương cơ bản",
+              "Luong co ban",
+              "Lương",
+              "Luong",
+              "Basic Salary",
+              "basic_salary",
+              "Salary",
+              "salary",
+            ]) || 0;
+
+          let bonusRaw =
+            getValueByAliases(row, keyMap, [
+              "Thưởng",
+              "Thuong",
+              "Bonus",
+              "bonus",
+            ]) || 0;
+
+          let deductionsRaw =
+            getValueByAliases(row, keyMap, [
+              "Khấu trừ",
+              "Khau tru",
+              "Deductions",
+              "deductions",
+              "Deduction",
+              "deduction",
+            ]) || 0;
+
+          const paydateRaw =
+            getValueByAliases(row, keyMap, [
+              "Ngày thanh toán",
+              "Ngay thanh toan",
+              "Ngày",
+              "Ngay",
+              "Paydate",
+              "paydate",
+              "Date",
+              "date",
+            ]) || "";
 
           const parseAmount = (value) => {
             if (!value && value !== 0) return 0;
@@ -381,18 +519,22 @@ class PayrollController {
       // Validate và import từng payroll
       for (const payroll of payrolls) {
         try {
-          // Tìm employee theo tên hoặc email
+          // Tìm employee theo email (ưu tiên) hoặc tên - không phân biệt hoa/thường, trim khoảng trắng
           let employee = null;
           if (payroll.employeeEmail) {
+            const email = String(payroll.employeeEmail).trim();
             employee = await Employee.findOne({
-              email: payroll.employeeEmail,
+              email: {
+                $regex: new RegExp(`^${escapeRegex(email)}$`, "i"),
+              },
               disabled: false
             });
           }
 
           if (!employee && payroll.employeeName) {
+            const name = String(payroll.employeeName).trim();
             employee = await Employee.findOne({
-              fullname: { $regex: new RegExp(payroll.employeeName, 'i') },
+              fullname: { $regex: new RegExp(escapeRegex(name), 'i') },
               disabled: false
             });
           }
@@ -423,8 +565,16 @@ class PayrollController {
             disabled: false
           });
 
+          // ✅ Nếu đã có bảng lương tháng đó -> tính là "skipped" chứ không phải "failed"
           if (existingPayroll) {
-            throw new Error(`Đã có bảng lương cho nhân viên ${employee.fullname} trong tháng ${month}/${year} (dòng ${payroll.rowNumber})`);
+            results.skipped++;
+            results.errors.push({
+              row: payroll.rowNumber,
+              name: payroll.employeeName || payroll.employeeEmail || 'N/A',
+              error: `Đã có bảng lương cho nhân viên ${employee.fullname} trong tháng ${month}/${year}`,
+              type: 'skipped'
+            });
+            continue; // bỏ qua, không tạo mới, không tính failed
           }
 
           // Tạo payroll mới
@@ -439,19 +589,22 @@ class PayrollController {
 
           results.success++;
         } catch (err) {
+          // Các lỗi thực sự (không phải duplicate) được tính là "failed"
           results.failed++;
           results.errors.push({
             row: payroll.rowNumber,
             name: payroll.employeeName || payroll.employeeEmail || 'N/A',
-            error: err.message
+            error: err.message,
+            type: 'failed'
           });
         }
       }
 
       res.json({
-        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại`,
+        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại, ${results.skipped} bỏ qua`,
         success: results.success,
         failed: results.failed,
+        skipped: results.skipped,
         errors: results.errors
       });
     } catch (err) {

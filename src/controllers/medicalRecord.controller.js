@@ -3,7 +3,24 @@ import dao from '../dao/medicalRecord.dao.js';
 class MedicalRecordController {
   async create(req, res) {
     try {
-      const result = await dao.create(req.body);
+      const payload = req.body;
+
+      // Nếu có appointment_id thì không cho phép tạo trùng hồ sơ cho cùng một lịch hẹn
+      if (payload.appointment_id) {
+        const existing = await dao.model.findOne({
+          appointment_id: payload.appointment_id,
+          disabled: false,
+        });
+
+        if (existing) {
+          return res.status(400).json({
+            error: 'Hồ sơ y tế cho lịch hẹn này đã tồn tại. Vui lòng sử dụng hồ sơ hiện có hoặc chọn lịch hẹn khác.',
+            existing_record_id: existing._id,
+          });
+        }
+      }
+
+      const result = await dao.create(payload);
       res.status(201).json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });

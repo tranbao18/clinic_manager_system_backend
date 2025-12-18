@@ -3,64 +3,105 @@ import medicalRecordDao from '../dao/medicalRecord.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import mongoose from 'mongoose';
 
-class InvoiceController {
-  /**
-   * Trừ số lượng thuốc từ medicine-imports sử dụng thuật toán FEFO (First Expired First Out)
-   * @param {Object} prescription - Prescription object với medicine_id và quantity
-   * @returns {Promise<void>}
-   */
-  async deductMedicineFromInventory(prescription) {
-    // Xử lý medicine_id có thể là object (khi populate) hoặc string/ObjectId
-    let medicineId = prescription.medicine_id;
-    if (medicineId && typeof medicineId === 'object') {
-      // Nếu là object, lấy _id hoặc toString()
-      medicineId = medicineId._id || medicineId.toString();
+/**
+ * Trừ số lượng thuốc từ medicine-imports sử dụng thuật toán FEFO (First Expired First Out)
+ * @param {Object} prescription - Prescription object với medicine_id và quantity
+ * @returns {Promise<void>}
+ */
+async function deductMedicineFromInventory(prescription) {
+  // Xử lý medicine_id có thể là object (khi populate) hoặc string/ObjectId
+  let medicineId = prescription.medicine_id;
+  if (medicineId && typeof medicineId === 'object') {
+    // Nếu là object, lấy _id hoặc toString()
+    medicineId = medicineId._id || medicineId.toString();
+  }
+
+  // Convert sang ObjectId để đảm bảo so sánh đúng
+  try {
+    medicineId = new mongoose.Types.ObjectId(medicineId);
+  } catch (err) {
+    console.error('❌ [deductMedicineFromInventory] Lỗi convert medicineId sang ObjectId:', {
+      medicineId,
+      error: err.message
+    });
+    return;
+  }
+
+  const requiredQuantity = Number(prescription.quantity) || 0;
+
+  console.log('🔍 [deductMedicineFromInventory] Bắt đầu trừ thuốc:', {
+    medicineId: medicineId.toString(),
+    requiredQuantity,
+    prescriptionType: typeof prescription.medicine_id
+  });
+
+  if (!medicineId || requiredQuantity <= 0) {
+    console.warn('⚠️ [deductMedicineFromInventory] Bỏ qua - medicineId hoặc quantity không hợp lệ:', {
+      medicineId: medicineId?.toString(),
+      requiredQuantity
+    });
+    return;
+  }
+
+  // Lấy tất cả các lô thuốc còn lại, chưa hết hạn, sắp xếp theo hạn sử dụng (FEFO)
+  const availableImports = await MedicineImport.find({
+    medicine_id: medicineId,
+    disabled: false,
+    remaining: { $gt: 0 },
+    expiry_date: { $gte: new Date() } // Chỉ lấy thuốc chưa hết hạn
+  })
+    .sort({ expiry_date: 1, import_date: 1 }) // Sắp xếp theo hạn sử dụng (sớm nhất trước), sau đó theo ngày nhập
+    .exec();
+
+  console.log(`📦 [deductMedicineFromInventory] Tìm thấy ${availableImports.length} lô thuốc chưa hết hạn cho medicineId: ${medicineId}`);
+
+  let remainingToDeduct = requiredQuantity;
+  let totalDeducted = 0;
+
+  // Trừ từng lô theo thứ tự FEFO
+  for (const importItem of availableImports) {
+    if (remainingToDeduct <= 0) {
+      break;
     }
 
-    // Convert sang ObjectId để đảm bảo so sánh đúng
-    try {
-      medicineId = new mongoose.Types.ObjectId(medicineId);
-    } catch (err) {
-      console.error('❌ [deductMedicineFromInventory] Lỗi convert medicineId sang ObjectId:', {
-        medicineId,
-        error: err.message
-      });
-      return;
-    }
+    const availableInThisBatch = importItem.remaining || 0;
+    const deductFromThisBatch = Math.min(remainingToDeduct, availableInThisBatch);
 
-    const requiredQuantity = Number(prescription.quantity) || 0;
-
-    console.log('🔍 [deductMedicineFromInventory] Bắt đầu trừ thuốc:', {
-      medicineId: medicineId.toString(),
-      requiredQuantity,
-      prescriptionType: typeof prescription.medicine_id
+    console.log(`📉 [deductMedicineFromInventory] Trừ từ lô ${importItem._id}:`, {
+      batchCode: importItem.batchcode,
+      availableBefore: availableInThisBatch,
+      deducting: deductFromThisBatch,
+      remainingAfter: availableInThisBatch - deductFromThisBatch
     });
 
-    if (!medicineId || requiredQuantity <= 0) {
-      console.warn('⚠️ [deductMedicineFromInventory] Bỏ qua - medicineId hoặc quantity không hợp lệ:', {
-        medicineId: medicineId?.toString(),
-        requiredQuantity
-      });
-      return;
-    }
+    // Cập nhật remaining
+    const newRemaining = availableInThisBatch - deductFromThisBatch;
+    const updateResult = await MedicineImport.findByIdAndUpdate(importItem._id, {
+      remaining: newRemaining,
+      updated_at: new Date()
+    }, { new: true });
 
-    // Lấy tất cả các lô thuốc còn lại, chưa hết hạn, sắp xếp theo hạn sử dụng (FEFO)
-    const availableImports = await MedicineImport.find({
+    console.log(`✅ [deductMedicineFromInventory] Đã cập nhật lô ${importItem._id}, remaining mới: ${updateResult?.remaining}`);
+
+    remainingToDeduct -= deductFromThisBatch;
+    totalDeducted += deductFromThisBatch;
+  }
+
+  // Nếu vẫn còn thiếu, kiểm tra cả thuốc đã hết hạn (nhưng vẫn còn trong kho)
+  if (remainingToDeduct > 0) {
+    console.log(`⚠️ [deductMedicineFromInventory] Vẫn còn thiếu ${remainingToDeduct}, kiểm tra thuốc đã hết hạn...`);
+    const expiredImports = await MedicineImport.find({
       medicine_id: medicineId,
       disabled: false,
       remaining: { $gt: 0 },
-      expiry_date: { $gte: new Date() } // Chỉ lấy thuốc chưa hết hạn
+      expiry_date: { $lt: new Date() } // Thuốc đã hết hạn
     })
-      .sort({ expiry_date: 1, import_date: 1 }) // Sắp xếp theo hạn sử dụng (sớm nhất trước), sau đó theo ngày nhập
+      .sort({ expiry_date: 1, import_date: 1 })
       .exec();
 
-    console.log(`📦 [deductMedicineFromInventory] Tìm thấy ${availableImports.length} lô thuốc chưa hết hạn cho medicineId: ${medicineId}`);
+    console.log(`📦 [deductMedicineFromInventory] Tìm thấy ${expiredImports.length} lô thuốc đã hết hạn`);
 
-    let remainingToDeduct = requiredQuantity;
-    let totalDeducted = 0;
-
-    // Trừ từng lô theo thứ tự FEFO
-    for (const importItem of availableImports) {
+    for (const importItem of expiredImports) {
       if (remainingToDeduct <= 0) {
         break;
       }
@@ -68,74 +109,34 @@ class InvoiceController {
       const availableInThisBatch = importItem.remaining || 0;
       const deductFromThisBatch = Math.min(remainingToDeduct, availableInThisBatch);
 
-      console.log(`📉 [deductMedicineFromInventory] Trừ từ lô ${importItem._id}:`, {
+      console.log(`📉 [deductMedicineFromInventory] Trừ từ lô đã hết hạn ${importItem._id}:`, {
         batchCode: importItem.batchcode,
         availableBefore: availableInThisBatch,
-        deducting: deductFromThisBatch,
-        remainingAfter: availableInThisBatch - deductFromThisBatch
+        deducting: deductFromThisBatch
       });
 
-      // Cập nhật remaining
       const newRemaining = availableInThisBatch - deductFromThisBatch;
-      const updateResult = await MedicineImport.findByIdAndUpdate(importItem._id, {
+      await MedicineImport.findByIdAndUpdate(importItem._id, {
         remaining: newRemaining,
         updated_at: new Date()
       }, { new: true });
 
-      console.log(`✅ [deductMedicineFromInventory] Đã cập nhật lô ${importItem._id}, remaining mới: ${updateResult?.remaining}`);
-
       remainingToDeduct -= deductFromThisBatch;
       totalDeducted += deductFromThisBatch;
     }
-
-    // Nếu vẫn còn thiếu, kiểm tra cả thuốc đã hết hạn (nhưng vẫn còn trong kho)
-    if (remainingToDeduct > 0) {
-      console.log(`⚠️ [deductMedicineFromInventory] Vẫn còn thiếu ${remainingToDeduct}, kiểm tra thuốc đã hết hạn...`);
-      const expiredImports = await MedicineImport.find({
-        medicine_id: medicineId,
-        disabled: false,
-        remaining: { $gt: 0 },
-        expiry_date: { $lt: new Date() } // Thuốc đã hết hạn
-      })
-        .sort({ expiry_date: 1, import_date: 1 })
-        .exec();
-
-      console.log(`📦 [deductMedicineFromInventory] Tìm thấy ${expiredImports.length} lô thuốc đã hết hạn`);
-
-      for (const importItem of expiredImports) {
-        if (remainingToDeduct <= 0) {
-          break;
-        }
-
-        const availableInThisBatch = importItem.remaining || 0;
-        const deductFromThisBatch = Math.min(remainingToDeduct, availableInThisBatch);
-
-        console.log(`📉 [deductMedicineFromInventory] Trừ từ lô đã hết hạn ${importItem._id}:`, {
-          batchCode: importItem.batchcode,
-          availableBefore: availableInThisBatch,
-          deducting: deductFromThisBatch
-        });
-
-        const newRemaining = availableInThisBatch - deductFromThisBatch;
-        await MedicineImport.findByIdAndUpdate(importItem._id, {
-          remaining: newRemaining,
-          updated_at: new Date()
-        }, { new: true });
-
-        remainingToDeduct -= deductFromThisBatch;
-        totalDeducted += deductFromThisBatch;
-      }
-    }
-
-    // Nếu vẫn còn thiếu sau khi trừ hết, ghi log cảnh báo (không throw error để không block việc tạo invoice)
-    if (remainingToDeduct > 0) {
-      console.warn(
-        `⚠️ [deductMedicineFromInventory] Cảnh báo: Không đủ thuốc trong kho. Medicine ID: ${medicineId}, Yêu cầu: ${requiredQuantity}, Đã trừ: ${totalDeducted}, Thiếu: ${remainingToDeduct}`
-      );
-    } else {
-      console.log(`✅ [deductMedicineFromInventory] Hoàn thành trừ thuốc. Medicine ID: ${medicineId}, Đã trừ: ${totalDeducted}/${requiredQuantity}`);
-    }
   }
+
+  // Nếu vẫn còn thiếu sau khi trừ hết, ghi log cảnh báo (không throw error để không block việc tạo invoice)
+  if (remainingToDeduct > 0) {
+    console.warn(
+      `⚠️ [deductMedicineFromInventory] Cảnh báo: Không đủ thuốc trong kho. Medicine ID: ${medicineId}, Yêu cầu: ${requiredQuantity}, Đã trừ: ${totalDeducted}, Thiếu: ${remainingToDeduct}`
+    );
+  } else {
+    console.log(`✅ [deductMedicineFromInventory] Hoàn thành trừ thuốc. Medicine ID: ${medicineId}, Đã trừ: ${totalDeducted}/${requiredQuantity}`);
+  }
+}
+
+class InvoiceController {
 
   async create(req, res) {
     try {
@@ -207,13 +208,15 @@ class InvoiceController {
 
       // Trừ số lượng thuốc từ medicine-imports trước khi tạo invoice
       console.log(`💊 [createFromMedicalRecord] Bắt đầu trừ thuốc cho ${medicalRecord.prescriptions.length} loại thuốc`);
+
       for (const prescription of medicalRecord.prescriptions) {
         try {
           console.log(`💊 [createFromMedicalRecord] Đang trừ thuốc:`, {
             medicine: prescription.medicine_id,
             quantity: prescription.quantity
           });
-          await this.deductMedicineFromInventory(prescription);
+          // Gọi helper function độc lập (không phụ thuộc vào this)
+          await deductMedicineFromInventory(prescription);
         } catch (err) {
           console.error('❌ [createFromMedicalRecord] Lỗi khi trừ thuốc từ kho:', err);
           console.error('❌ [createFromMedicalRecord] Chi tiết lỗi:', {
@@ -293,8 +296,8 @@ class InvoiceController {
   async findByPatientId(req, res) {
     try {
       const result = await dao.findByPatientId(req.params.id);
-      if (!result) return res.status(404).json({ message: 'Not found' });
-      res.json(result);
+      // findByPatientId trả về array, có thể rỗng
+      res.json(Array.isArray(result) ? result : []);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
