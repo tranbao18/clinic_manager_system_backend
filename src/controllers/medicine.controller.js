@@ -80,7 +80,48 @@ class MedicineController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
+      res.json({ message: 'Deleted' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  // Bulk delete (soft or hard depending on ?hard=true)
+  async bulkDelete(req, res) {
+    try {
+      const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body && req.body.ids ? req.body.ids : []);
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: 'No ids provided' });
+      }
+
+      if (req.query && req.query.hard === 'true') {
+        // permanent removal
+        if (typeof dao.hardDeleteMany === 'function') {
+          await dao.hardDeleteMany(ids);
+          return res.json({ message: 'Permanently deleted' });
+        } else {
+          // fallback: delete one by one
+          for (const id of ids) {
+            await dao.hardDelete(id);
+          }
+          return res.json({ message: 'Permanently deleted' });
+        }
+      }
+
+      // soft delete many
+      if (typeof dao.deleteMany === 'function') {
+        await dao.deleteMany(ids);
+      } else {
+        for (const id of ids) {
+          await dao.delete(id);
+        }
+      }
       res.json({ message: 'Deleted' });
     } catch (err) {
       res.status(500).json({ error: err.message });

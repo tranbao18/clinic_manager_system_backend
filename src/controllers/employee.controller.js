@@ -46,9 +46,20 @@ class EmployeeController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
       const remove = await UserDao.findEmployAcc(req.params.id);
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        // also delete user account if exists
+        if (remove && remove._id) {
+          await UserDao.delete(remove._id);
+        }
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
-      await UserDao.delete(remove._id);
+      if (remove && remove._id) {
+        await UserDao.delete(remove._id);
+      }
       
       res.json({ message: 'Deleted' });
     } catch (err) {

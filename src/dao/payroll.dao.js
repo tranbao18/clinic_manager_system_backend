@@ -153,7 +153,7 @@ class PayrollDAO extends BaseDAO {
           <li><strong>Khấu trừ:</strong> ${formatCurrency(payroll.deductions || 0)} VND</li>
           <li><strong>Lương thực nhận:</strong> <strong style="color: #2563eb;">${formatCurrency(payroll.net_salary)} VND</strong></li>
         </ul>
-        <p>Ngày thanh toán: ${paydate.toLocaleDateString('vi-VN')}</p>
+        <p>Ngày tạo: ${paydate.toLocaleDateString('vi-VN')}</p>
         <p>Trân trọng,<br/>Phòng Kế Toán</p>
       `;
 

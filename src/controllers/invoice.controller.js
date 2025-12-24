@@ -1,5 +1,6 @@
 import dao from '../dao/invoice.dao.js';
 import medicalRecordDao from '../dao/medicalRecord.dao.js';
+import notificationDao from '../dao/notification.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import mongoose from 'mongoose';
 
@@ -249,6 +250,32 @@ class InvoiceController {
         .populate('appointment_id')
         .exec();
 
+      // Tạo thông báo cho Accountant và Admin khi có hóa đơn mới
+      try {
+        const patientName = populatedInvoice.patient_id?.fullname || 'Bệnh nhân';
+        const amount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(populatedInvoice.total_amount);
+
+        // Thông báo cho Accountant
+        await notificationDao.createForRole('Accountant', {
+          type: 'invoice_created',
+          title: 'Hóa đơn mới',
+          message: `Hóa đơn mới cho ${patientName} với tổng tiền ${amount}. Vui lòng xử lý thanh toán.`,
+          related_id: populatedInvoice._id,
+          related_type: 'invoice'
+        });
+
+        // Thông báo cho Admin
+        await notificationDao.createForRole('Admin', {
+          type: 'invoice_created',
+          title: 'Hóa đơn mới',
+          message: `Hóa đơn mới cho ${patientName} với tổng tiền ${amount}.`,
+          related_id: populatedInvoice._id,
+          related_type: 'invoice'
+        });
+      } catch (notifErr) {
+        console.error('Error creating notification for invoice:', notifErr);
+      }
+
       res.status(201).json(populatedInvoice);
     } catch (err) {
       console.error('Error creating invoice from medical record:', err);
@@ -258,7 +285,17 @@ class InvoiceController {
 
   async findAll(req, res) {
     try {
-      const result = await dao.findAll();
+      // Allow query param ?disabled=true to fetch soft-deleted records.
+      // Restrict access to disabled list to Admin only for extra safety.
+      const filter = {};
+      if (req.query.disabled !== undefined) {
+        // If requesting disabled items, ensure the user is Admin
+        if (!req.user || req.user.role !== 'Admin') {
+          return res.status(403).json({ error: 'Không có quyền xem mục Thùng rác' });
+        }
+        filter.disabled = req.query.disabled === 'true';
+      }
+      const result = await dao.findAll(filter);
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -286,8 +323,23 @@ class InvoiceController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
       res.json({ message: 'Deleted' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  // Restore a soft-deleted invoice (set disabled: false)
+  async restore(req, res) {
+    try {
+      const result = await dao.update(req.params.id, { disabled: false });
+      res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

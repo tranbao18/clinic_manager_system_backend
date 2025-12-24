@@ -1,4 +1,6 @@
 import dao from '../dao/medicalRecord.dao.js';
+import notificationDao from '../dao/notification.dao.js';
+import Patient from '../models/patient.model.js';
 
 class MedicalRecordController {
   async create(req, res) {
@@ -21,6 +23,11 @@ class MedicalRecordController {
       }
 
       const result = await dao.create(payload);
+
+      // KHÔNG tạo thông báo cho Accountant ở đây
+      // Accountant chỉ cần biết khi có Invoice được tạo (xử lý trong invoice.controller.js)
+      // Medical Record là công việc của Doctor, không liên quan đến Accountant
+
       res.status(201).json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -62,6 +69,11 @@ class MedicalRecordController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
       res.json({ message: 'Deleted' });
     } catch (err) {

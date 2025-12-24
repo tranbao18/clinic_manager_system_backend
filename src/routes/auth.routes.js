@@ -10,5 +10,7 @@ router.post('/logout', authCtrl.logout);
 router.get('/account/:id', auth(process.env.ALLROLE), authCtrl.getAccount);
 router.get('/employee/:id', auth("Admin"), authCtrl.getEmployee);
 router.patch('/resetpass/:id', auth("Admin"), authCtrl.resetpass);
+// Update own account (employee fields) - authenticated users can update their own account; Admin can update any
+router.put('/account/:id', auth(process.env.ALLROLE), authCtrl.updateAccount);
 
 export default router;

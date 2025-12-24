@@ -16,6 +16,7 @@ import invoiceRoutes from "./src/routes/invoice.routes.js";
 import paymentRoutes from "./src/routes/payment.routes.js";
 import vnpayRoutes from "./src/routes/vnpay.routes.js";
 import reportRoutes from "./src/routes/report.route.js";
+import notificationRoutes from "./src/routes/notification.routes.js";
 
 const app = express()
 
@@ -44,6 +45,7 @@ app.use("/api/invoices", invoiceRoutes);
 app.use("/api/payments", vnpayRoutes); // VNPay routes (không cần auth cho vnpay-return và vnpay-ipn)
 app.use("/api/payments", paymentRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 app.use((err, req, res, next) => {
   console.error('Unhandled:', err)
