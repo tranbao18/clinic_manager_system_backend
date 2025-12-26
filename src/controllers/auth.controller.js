@@ -1,5 +1,6 @@
 import UserDAO from '../dao/user.dao.js';
 import EmployeeDAO from '../dao/employee.dao.js';
+import PatientDAO from '../dao/patient.dao.js';
 
 class AuthController {
   // register: Tạo NV (tạm chưa có shift_schedule), sau đó cấp Acc cho NV vừa tạo
@@ -87,6 +88,45 @@ class AuthController {
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  };
+
+  async registerPatient(req, res) {
+    try {
+      const { username, password, patient } = req.body;
+
+      // Tạo patient
+      const createdPatient = await PatientDAO.create(patient);
+
+      // Tạo user role Patient
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await UserDAO.create({
+        username,
+        password_hash: hashedPassword,
+        role: 'Patient',
+        patient_id: createdPatient._id
+      });
+
+      res.status(201).json({ user, patient: createdPatient });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  async loginPatient(req, res) {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) return res.status(400).json({ message: 'Cần nhập đủ Username và Password' });
+      const result = await UserDAO.login(username, password);
+
+      // Lấy thông tin nhân viên vừa đăng nhập
+      const patient = result.user.patient_id ? await PatientDAO.findById(result.user.patient_id) : null;
+      const patientObj = patient ? (patient.toObject ? patient.toObject() : patient) : null;
+      
+      return res.status(200).json({ user: result.user, token: result.token, patient: patientObj });
+    } catch (err) {
+      console.error('AuthController.login error:', err);
+      return res.status(500).json({ error: err.message });
     }
   };
 }
