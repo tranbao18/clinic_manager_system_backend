@@ -51,6 +51,26 @@ class AuthController {
     }
   };
 
+  async forgotPassword(req, res) {
+    try {
+      const { username, email } = req.body;
+
+      if (!username || !email) {
+        return res.status(400).json({ error: 'Username và email là bắt buộc' });
+      }
+
+      const result = await UserDAO.forgotPassword(username, email);
+
+      return res.status(200).json({
+        message: 'Yêu cầu khôi phục mật khẩu đã được xử lý thành công',
+        details: result.message
+      });
+    } catch (err) {
+      console.error('AuthController.forgotPassword error:', err);
+      return res.status(400).json({ error: err.message });
+    }
+  };
+
   async getEmployee(req, res) {
     try {
       const employeeObj = await EmployeeDAO.findById(req.params.id);
