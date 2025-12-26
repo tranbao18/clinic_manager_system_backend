@@ -66,6 +66,23 @@ class EmployeeController {
       res.status(500).json({ error: err.message });
     }
   };
+
+  async getAllDoctor(req, res) {
+      try {
+        const doctors = await dao.findDoc();
+
+        res.status(200).json({
+          success: true,
+          data: doctors
+        });
+      } catch (error) {
+        res.status(500).json({
+          success: false,
+          message: "Không thể lấy danh sách bác sĩ",
+          error: error.message
+        });
+      }
+  };
 }
 
 export default new EmployeeController();

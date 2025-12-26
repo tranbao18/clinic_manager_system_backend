@@ -6,12 +6,12 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/appointment.validator.js';
 
-router.post('/', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), validator.createAppointment(), validate, ctrl.create);
+router.post('/', auth(["Admin", "Doctor", "Nurse", "Receptionist","Patient"]), validator.createAppointment(), validate, ctrl.create);
 router.get('/', auth(["Admin", "Receptionist","Doctor"]) , ctrl.findAll);
 
 router.get('/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), ctrl.findById);
 router.get('/doc/:id', auth(["Admin", "Doctor", "Receptionist"]), ctrl.findByDocId);
-router.get('/patient/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), ctrl.findByPatientId);
+router.get('/patient/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist","Patient"]), ctrl.findByPatientId);
 
 router.put('/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), validator.updateAppointment(), validate, ctrl.update);
 router.delete('/:id', auth(["Admin", "Doctor", "Receptionist"]), ctrl.remove);
