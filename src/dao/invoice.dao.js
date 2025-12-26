@@ -17,24 +17,25 @@ class InvoiceDAO extends BaseDAO {
       filter.disabled = false;
     }
     return await this.model.find(filter)
-                           .populate('patient_id', 'fullname phone email dob gender address')
-                           .populate('appointment_id', 'appointment_date status reason')
-                           .sort({ created_at: -1 })
-                           .exec();
+      .populate('patient_id', 'fullname phone email dob gender address')
+      .populate('appointment_id', 'appointment_date status reason')
+      .sort({ created_at: -1 })
+      .exec();
   }
 
   async findById(id) {
     return await this.model.findOne({ _id: id, disabled: false })
-                           .populate('patient_id', 'fullname phone email dob gender address')
-                           .populate('appointment_id', 'appointment_date status reason')
-                           .exec();
+      .populate('patient_id', 'fullname phone email dob gender address')
+      .populate('appointment_id', 'appointment_date status reason')
+      .exec();
   }
-  
+
   async findByPatientId(id) {
-    return await this.model.findOne({ patient_id: id, disabled: false })
-                           .populate('appointment_id', 'appointment_date status reason')
-                           .populate('patient_id', 'fullname phone email dob gender address')
-                           .exec();
+    return await this.model.find({ patient_id: id, disabled: false })
+      .populate('appointment_id', 'appointment_date status reason')
+      .populate('patient_id', 'fullname phone email dob gender address')
+      .sort({ created_at: -1 })
+      .exec();
   }
 }
 

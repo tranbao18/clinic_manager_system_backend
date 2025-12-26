@@ -45,6 +45,11 @@ class PatientController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
       res.json({ message: 'Deleted' });
     } catch (err) {

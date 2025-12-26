@@ -52,4 +52,7 @@ router.get(
   ReportController.getProfitLossYearly
 );
 
+// Export reports (CSV or HTML for printing)
+router.get("/export", authMiddleware(["Admin", "Accountant"]), ReportController.exportReport);
+
 export default router;

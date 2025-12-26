@@ -29,7 +29,9 @@ const upload = multer({
 
 router.post('/', auth(["Admin", "Accountant"]), validator.createMedicineImport(), validate, ctrl.create);
 router.post('/import', auth(["Admin", "Accountant"]), upload.single('file'), ctrl.import);
-router.get('/', auth(["Admin", "Accountant"]) , ctrl.findAll);
+// Route để cập nhật số lượng theo file (file chứa medicine_id, quantity)
+router.post('/update-quantities', auth(["Admin", "Accountant"]), upload.single('file'), ctrl.updateQuantities);
+router.get('/', auth(["Admin", "Accountant"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updateMedicineImport(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);

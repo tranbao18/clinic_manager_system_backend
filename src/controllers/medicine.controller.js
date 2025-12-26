@@ -1,4 +1,5 @@
 import dao from '../dao/medicine.dao.js';
+import MedicineImport from '../models/medicineImport.model.js';
 import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
@@ -20,7 +21,39 @@ class MedicineController {
         filter.disabled = req.query.disabled === 'true';
       }
       const result = await dao.findAll(filter);
-      res.json(result);
+
+      // Tính số lượng còn lại cho mỗi thuốc từ medicine-imports
+      const medicinesWithInventory = await Promise.all(
+        result.map(async (medicine) => {
+          // Với lean(), medicine đã là plain object
+          const medicineId = medicine._id;
+
+          const inventory = await MedicineImport.aggregate([
+            {
+              $match: {
+                medicine_id: medicineId,
+                disabled: false,
+                remaining: { $gt: 0 }
+              }
+            },
+            {
+              $group: {
+                _id: null,
+                total_remaining: { $sum: '$remaining' }
+              }
+            }
+          ]);
+
+          const totalRemaining = inventory.length > 0 ? inventory[0].total_remaining : 0;
+
+          return {
+            ...medicine,
+            total_remaining: totalRemaining
+          };
+        })
+      );
+
+      res.json(medicinesWithInventory);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -47,7 +80,48 @@ class MedicineController {
 
   async remove(req, res) {
     try {
+      // Support permanent delete via query param ?hard=true
+      if (req.query && req.query.hard === 'true') {
+        await dao.hardDelete(req.params.id);
+        return res.json({ message: 'Permanently deleted' });
+      }
       await dao.delete(req.params.id);
+      res.json({ message: 'Deleted' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  // Bulk delete (soft or hard depending on ?hard=true)
+  async bulkDelete(req, res) {
+    try {
+      const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body && req.body.ids ? req.body.ids : []);
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: 'No ids provided' });
+      }
+
+      if (req.query && req.query.hard === 'true') {
+        // permanent removal
+        if (typeof dao.hardDeleteMany === 'function') {
+          await dao.hardDeleteMany(ids);
+          return res.json({ message: 'Permanently deleted' });
+        } else {
+          // fallback: delete one by one
+          for (const id of ids) {
+            await dao.hardDelete(id);
+          }
+          return res.json({ message: 'Permanently deleted' });
+        }
+      }
+
+      // soft delete many
+      if (typeof dao.deleteMany === 'function') {
+        await dao.deleteMany(ids);
+      } else {
+        for (const id of ids) {
+          await dao.delete(id);
+        }
+      }
       res.json({ message: 'Deleted' });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -65,55 +139,136 @@ class MedicineController {
       const results = {
         success: 0,
         failed: 0,
+        skipped: 0, // ✅ các dòng bị bỏ qua (trùng thuốc)
         errors: []
       };
 
+      // Hàm chuẩn hóa key header: bỏ dấu tiếng Việt, khoảng trắng, ký tự đặc biệt, về lowercase
+      const normalizeKey = (key = "") =>
+        String(key)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+
+      // Hàm chuẩn hóa tên thuốc để so sánh trùng (không phân biệt hoa/thường, dấu)
+      const normalizeName = (str = "") =>
+        String(str)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+
+      // Escape regex cho tên thuốc
+      const escapeRegex = (str = "") =>
+        String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
       // Xử lý file Excel (.xlsx, .xls)
       if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-          file.mimetype === 'application/vnd.ms-excel') {
+        file.mimetype === 'application/vnd.ms-excel') {
         const workbook = XLSX.read(file.buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const data = XLSX.utils.sheet_to_json(worksheet);
 
-        // Log để debug - chỉ log dòng đầu tiên
-        if (data.length > 0) {
-          console.log('Sample row keys:', Object.keys(data[0]));
-          console.log('Sample row data:', data[0]);
+        // Đọc dạng mảng 2D để tự xác định dòng header, bỏ qua dòng tiêu đề như "DỮ LIỆU IMPORT..."
+        const rows = XLSX.utils.sheet_to_json(worksheet, {
+          header: 1,
+          defval: "",
+        });
+
+        if (rows.length === 0) {
+          return res.status(400).json({ error: 'File không chứa dữ liệu hợp lệ' });
         }
 
-        medicines = data.map((row, index) => {
-          const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
-          const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
-          const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          
-          // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
-          let priceRaw = 0;
-          const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
-          for (const key of priceKeys) {
-            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
-              priceRaw = row[key];
-              break;
-            }
+        // Tìm dòng header: có ít nhất cột tên thuốc + đơn vị + giá
+        let headerRowIndex = -1;
+        let fallbackHeaderIndex = -1; // dùng khi không match được theo tên cột
+        let colIndex = {
+          name: -1,
+          category: -1,
+          unit: -1,
+          price: -1,
+        };
+
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!Array.isArray(row)) continue;
+
+          // Ghi nhận dòng đầu tiên có dữ liệu làm fallback header (trong trường hợp header bị merge ô, khó nhận dạng)
+          const hasAnyValue = row.some((cell) => String(cell || "").trim() !== "");
+          if (hasAnyValue && fallbackHeaderIndex === -1) {
+            fallbackHeaderIndex = i;
           }
-          
-          // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
-          if (!priceRaw || priceRaw === 0) {
-            const allKeys = Object.keys(row);
-            const priceKey = allKeys.find(key => 
-              key.toLowerCase().includes('giá') || 
-              key.toLowerCase().includes('price') ||
-              key.toLowerCase().includes('gia')
+
+          row.forEach((cell, idx) => {
+            const norm = normalizeKey(String(cell || ""));
+            if (norm.includes("tenthuoc") || norm.includes("ten") || norm.includes("name")) {
+              if (colIndex.name === -1) colIndex.name = idx;
+            }
+            if (norm.includes("danhmuc") || norm.includes("category")) {
+              if (colIndex.category === -1) colIndex.category = idx;
+            }
+            if (norm.includes("donvi") || norm.includes("unit")) {
+              if (colIndex.unit === -1) colIndex.unit = idx;
+            }
+            if (norm.includes("gia") || norm.includes("price")) {
+              if (colIndex.price === -1) colIndex.price = idx;
+            }
+          });
+
+          // Xác nhận header hợp lệ nếu có ít nhất name, unit và price
+          if (
+            colIndex.name !== -1 &&
+            colIndex.unit !== -1 &&
+            colIndex.price !== -1
+          ) {
+            headerRowIndex = i;
+            break;
+          }
+        }
+
+        // Nếu không tìm được header theo tên cột → fallback sang dòng đầu tiên có dữ liệu và giả định thứ tự cột: tên, danh mục, đơn vị, giá
+        if (headerRowIndex === -1) {
+          if (fallbackHeaderIndex !== -1) {
+            headerRowIndex = fallbackHeaderIndex;
+            colIndex = {
+              name: 0,
+              category: 1,
+              unit: 2,
+              price: 3,
+            };
+            console.warn(
+              "⚠️ Không nhận diện được header theo tên cột, dùng fallback header tại dòng",
+              headerRowIndex,
+              "với mapping mặc định (name, category, unit, price)"
             );
-            if (priceKey) {
-              priceRaw = row[priceKey];
-            }
+          } else {
+            console.error("Không tìm thấy dòng header hợp lệ trong file Excel");
+            return res.status(400).json({
+              error:
+                "Không tìm thấy dòng tiêu đề (header) hợp lệ. Vui lòng kiểm tra lại file Excel theo đúng cấu trúc mẫu.",
+            });
           }
+        }
+
+        console.log("📄 Medicine import header row index:", headerRowIndex);
+        console.log("📄 Medicine column index:", colIndex);
+
+        // Từ dòng sau header trở đi là data
+        medicines = [];
+        for (let i = headerRowIndex + 1; i < rows.length; i++) {
+          const row = rows[i];
+          if (!Array.isArray(row)) continue;
+
+          const name = (colIndex.name !== -1 ? row[colIndex.name] : "") || "";
+          const categoryStr = (colIndex.category !== -1 ? row[colIndex.category] : "") || "";
+          const unit = (colIndex.unit !== -1 ? row[colIndex.unit] : "") || "";
+          const priceRaw = (colIndex.price !== -1 ? row[colIndex.price] : "") || 0;
 
           // Xử lý category: có thể là string hoặc string phân cách bởi dấu phẩy
           let categories = [];
           if (categoryStr) {
-            categories = categoryStr.split(',').map(c => c.trim()).filter(c => c);
+            categories = String(categoryStr).split(',').map(c => c.trim()).filter(c => c);
             // Giới hạn tối đa 3 danh mục
             if (categories.length > 3) {
               categories = categories.slice(0, 3);
@@ -136,19 +291,20 @@ class MedicineController {
             }
           }
 
-          // Log để debug nếu giá = 0 (chỉ log 3 dòng đầu)
-          if (price === 0 && index < 3) {
-            console.log(`Row ${index + 2} - priceRaw:`, priceRaw, 'price:', price, 'name:', name);
+          // Bỏ qua các dòng trống hoàn toàn
+          if (!name && !unit && !price) {
+            continue;
           }
 
-          return {
+          medicines.push({
             name: String(name).trim(),
             category: categories,
             unit: String(unit).trim(),
             price: price,
-            rowNumber: index + 2
-          };
-        });
+            // i là index 0-based trong sheet, +1 để ra số dòng thực tế trong Excel
+            rowNumber: i + 1
+          });
+        }
       }
       // Xử lý file CSV
       else if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
@@ -162,7 +318,7 @@ class MedicineController {
           const name = row['Tên thuốc'] || row['Tên'] || row['name'] || row['Name'] || '';
           const categoryStr = row['Danh mục'] || row['Category'] || row['category'] || '';
           const unit = row['Đơn vị'] || row['Unit'] || row['unit'] || '';
-          
+
           // Tìm giá với nhiều tên cột có thể - tìm trong tất cả keys
           let priceRaw = 0;
           const priceKeys = ['Giá', 'Giá (VNĐ)', 'Giá(VNĐ)', 'Price', 'price', 'Gia', 'gia', 'GIA'];
@@ -172,12 +328,12 @@ class MedicineController {
               break;
             }
           }
-          
+
           // Nếu không tìm thấy, tìm trong tất cả keys có chứa "giá" hoặc "price"
           if (!priceRaw || priceRaw === 0) {
             const allKeys = Object.keys(row);
-            const priceKey = allKeys.find(key => 
-              key.toLowerCase().includes('giá') || 
+            const priceKey = allKeys.find(key =>
+              key.toLowerCase().includes('giá') ||
               key.toLowerCase().includes('price') ||
               key.toLowerCase().includes('gia')
             );
@@ -223,8 +379,15 @@ class MedicineController {
       }
 
       // Validate và import từng thuốc
+      const seenNames = new Set(); // để phát hiện trùng trong chính file import
       for (const medicine of medicines) {
         try {
+          // Bỏ qua nếu đây thực chất là dòng header bị lọt vào (ví dụ: "Tên thuốc")
+          const normName = normalizeName(medicine.name);
+          if (!normName || normName === normalizeName("Tên thuốc")) {
+            continue;
+          }
+
           if (!medicine.name || medicine.name.length < 2) {
             throw new Error(`Tên thuốc không hợp lệ (dòng ${medicine.rowNumber})`);
           }
@@ -235,11 +398,41 @@ class MedicineController {
             throw new Error(`Giá phải lớn hơn 0 (dòng ${medicine.rowNumber})`);
           }
 
+          // 1) Nếu trong file đã có tên thuốc này trước đó -> bỏ qua (tránh tạo trùng nhiều dòng trong cùng một import)
+          if (seenNames.has(normName)) {
+            results.skipped++;
+            results.errors.push({
+              row: medicine.rowNumber,
+              name: medicine.name,
+              error: `Thuốc "${medicine.name}" bị trùng trong file import, đã được bỏ qua`,
+              type: "skipped",
+            });
+            continue;
+          }
+          seenNames.add(normName);
+
+          // 2) Nếu trong DB đã có thuốc này (tên trùng, không phân biệt hoa/thường) -> bỏ qua
+          const existing = await dao.model.findOne({
+            name: { $regex: new RegExp(`^${escapeRegex(medicine.name)}$`, "i") },
+            disabled: false,
+          });
+
+          if (existing) {
+            results.skipped++;
+            results.errors.push({
+              row: medicine.rowNumber,
+              name: medicine.name,
+              error: `Thuốc "${medicine.name}" đã tồn tại trong hệ thống, bỏ qua`,
+              type: "skipped",
+            });
+            continue;
+          }
+
           await dao.create({
             name: medicine.name,
             category: medicine.category,
             unit: medicine.unit,
-            price: medicine.price
+            price: medicine.price,
           });
           results.success++;
         } catch (err) {
@@ -247,15 +440,17 @@ class MedicineController {
           results.errors.push({
             row: medicine.rowNumber,
             name: medicine.name,
-            error: err.message
+            error: err.message,
+            type: "failed",
           });
         }
       }
 
       res.json({
-        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại`,
+        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại, ${results.skipped} bỏ qua`,
         success: results.success,
         failed: results.failed,
+        skipped: results.skipped,
         errors: results.errors
       });
     } catch (err) {
