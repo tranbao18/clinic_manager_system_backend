@@ -25,11 +25,6 @@ class MedicalRecordDAO extends BaseDAO {
       .exec();
   }
 
-  // Hard delete (permanent) - actually removes document from DB
-  async hardDelete(id) {
-    return await this.model.findByIdAndDelete(id);
-  }
-
   async findByPatientId(patient_id) {
     return await this.model.find({ patient_id, disabled: false })
       .populate('doctor_id', 'fullname')

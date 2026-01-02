@@ -1,4 +1,5 @@
 import dao from '../dao/patient.dao.js';
+import PatientService from '../services/patient.service.js';
 
 class PatientController {
   async create(req, res) {
@@ -47,11 +48,20 @@ class PatientController {
     try {
       // Support permanent delete via query param ?hard=true
       if (req.query && req.query.hard === 'true') {
-        await dao.hardDelete(req.params.id);
-        return res.json({ message: 'Permanently deleted' });
+        await PatientService.deleteCascade(req.params.id, true);
+        res.json({ message: 'Hard deleted with cascade' });
       }
-      await dao.delete(req.params.id);
-      res.json({ message: 'Deleted' });
+      await PatientService.deleteCascade(req.params.id);
+      res.json({ message: 'Deleted with cascade' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  async restore(req, res) {
+    try {
+      await PatientService.restoreCascade(req.params.id);
+      res.json({ message: 'Patient restore with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

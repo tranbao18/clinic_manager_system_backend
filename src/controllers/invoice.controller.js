@@ -2,6 +2,7 @@ import dao from '../dao/invoice.dao.js';
 import medicalRecordDao from '../dao/medicalRecord.dao.js';
 import notificationDao from '../dao/notification.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
+import InvoiceService from '../services/invoice.service.js';
 import mongoose from 'mongoose';
 
 /**
@@ -323,23 +324,17 @@ class InvoiceController {
 
   async remove(req, res) {
     try {
-      // Support permanent delete via query param ?hard=true
-      if (req.query && req.query.hard === 'true') {
-        await dao.hardDelete(req.params.id);
-        return res.json({ message: 'Permanently deleted' });
-      }
-      await dao.delete(req.params.id);
-      res.json({ message: 'Deleted' });
+      await InvoiceService.deleteCascade(req.params.id);
+      res.json({ message: 'Deleted with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   };
 
-  // Restore a soft-deleted invoice (set disabled: false)
   async restore(req, res) {
     try {
-      const result = await dao.update(req.params.id, { disabled: false });
-      res.json(result);
+      await InvoiceService.restoreCascade(req.params.id);
+      res.json({ message: 'Invoice restore with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

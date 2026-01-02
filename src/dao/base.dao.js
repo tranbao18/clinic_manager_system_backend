@@ -36,6 +36,14 @@ export default class BaseDAO {
     );
   }
 
+  async restore(id) {
+    return await this.model.findByIdAndUpdate(
+      id,
+      { disabled: false },
+      { new: true }
+    );
+  }
+
   // Hard delete (permanent) - removes document from DB
   async hardDelete(id) {
     return await this.model.findByIdAndDelete(id);

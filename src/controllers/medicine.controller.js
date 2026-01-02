@@ -1,5 +1,6 @@
 import dao from '../dao/medicine.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
+import MedicineService from '../services/medicine.service.js';
 import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
@@ -80,13 +81,17 @@ class MedicineController {
 
   async remove(req, res) {
     try {
-      // Support permanent delete via query param ?hard=true
-      if (req.query && req.query.hard === 'true') {
-        await dao.hardDelete(req.params.id);
-        return res.json({ message: 'Permanently deleted' });
-      }
-      await dao.delete(req.params.id);
-      res.json({ message: 'Deleted' });
+      await MedicineService.deleteCascade(req.params.id);
+      res.json({ message: 'Deleted with cascade' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  async restore(req, res) {
+    try {
+      await MedicineService.restoreCascade(req.params.id);
+      res.json({ message: 'Medicine restore with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

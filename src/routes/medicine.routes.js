@@ -33,6 +33,7 @@ router.get('/', auth(process.env.ALLROLE) , ctrl.findAll);
 router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updateMedicine(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 // Bulk delete (pass { ids: [...] } in body). Use ?hard=true for permanent delete.
 router.post('/bulk-delete', auth("Admin"), ctrl.bulkDelete);
 

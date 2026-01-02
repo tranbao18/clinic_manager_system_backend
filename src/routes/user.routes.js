@@ -12,5 +12,6 @@ router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
 router.patch('/changepass/:id', auth(process.env.ALLROLE), ctrl.changepass);
 router.put('/:id', auth("Admin"), validator.updateUser(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

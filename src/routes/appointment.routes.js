@@ -15,5 +15,6 @@ router.get('/patient/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist","Pat
 
 router.put('/:id', auth(["Admin", "Doctor", "Nurse", "Receptionist"]), validator.updateAppointment(), validate, ctrl.update);
 router.delete('/:id', auth(["Admin", "Doctor", "Receptionist"]), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

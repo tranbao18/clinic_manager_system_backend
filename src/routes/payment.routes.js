@@ -12,5 +12,6 @@ router.get('/invoice/:invoiceId', auth(["Admin", "Accountant"]), ctrl.findByInvo
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updatePayment(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

@@ -13,5 +13,6 @@ router.get('/:id', auth(["Admin", "Doctor", "Receptionist", "Nurse"]), ctrl.find
 router.put('/:id', auth(["Admin", "Doctor"]), validator.updateMedicalRecord(), validate, ctrl.update);
 // Cho phép cả Admin và Doctor xóa hồ sơ y tế để đồng bộ với quyền trên frontend
 router.delete('/:id', auth(["Admin", "Doctor"]), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

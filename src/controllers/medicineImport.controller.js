@@ -57,6 +57,15 @@ class MedicineImportController {
     }
   };
 
+  async restore(req, res) {
+    try {
+      await dao.restore(req.params.id);
+      res.json({ message: 'Restored' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
   async import(req, res) {
     try {
       if (!req.file) {
