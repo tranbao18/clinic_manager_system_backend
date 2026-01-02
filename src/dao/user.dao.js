@@ -419,6 +419,26 @@ class UserDAO extends BaseDAO {
       }
     }
   }
+
+  async forgotPassword(username, email) {
+    if (!usersModel) throw new Error("Users DAO has not been initialized. Call injectDB(conn) first.");
+
+    // Tìm user theo username và populate employee info
+    const user = await usersModel.findOne({ username }).populate("employee_id").exec();
+    if (!user) throw new Error("Username không tồn tại");
+
+    // Kiểm tra email
+    if (!user.employee_id || !user.employee_id.email) {
+      throw new Error("Tài khoản này không có thông tin email");
+    }
+
+    if (user.employee_id.email !== email) {
+      throw new Error("Email không khớp với username");
+    }
+
+    // Reset password và gửi email
+    return await this.resetPassword(user._id);
+  }
 }
 
 export default new UserDAO();

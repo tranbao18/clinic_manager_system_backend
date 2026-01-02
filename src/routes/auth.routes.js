@@ -9,6 +9,7 @@ router.post('/register-patient', authCtrl.registerPatient);
 router.post('/login', authCtrl.login);
 router.post('/login-patient', authCtrl.loginPatient);
 router.post('/logout', authCtrl.logout);
+router.post('/forgot-password', authCtrl.forgotPassword);
 router.get('/account/:id', auth(process.env.ALLROLE), authCtrl.getAccount);
 router.get('/employee/:id', auth("Admin"), authCtrl.getEmployee);
 router.patch('/resetpass/:id', auth("Admin"), authCtrl.resetpass);
