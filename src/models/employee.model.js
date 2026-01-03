@@ -7,7 +7,7 @@ const employeeSchema = new Schema({
   gender: { type: String },
   phone: { type: String },
   address: { type: String },
-  email: { type: String },
+  email: { type: String, unique: true },
   position: { type: String },
   specialization: { type: String },
   basic_salary: Number,

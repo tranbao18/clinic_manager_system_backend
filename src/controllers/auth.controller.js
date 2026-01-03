@@ -7,7 +7,7 @@ class AuthController {
   async register(req, res) {
     try {
       const { role, employee } = req.body;
-      
+
       // Tạo nhân viên trước khi tạo tài khoản cho NV
       const createdEmployee = await EmployeeDAO.createEmployee(employee);
       // Tạo tài khoản cho NV
@@ -16,6 +16,12 @@ class AuthController {
       return res.status(201).json({ user: createdUser, employee: createdEmployee });
     } catch (err) {
       console.error('AuthController.register error:', err);
+
+      // Xử lý lỗi duplicate email từ employee creation
+      if (err.message && err.message.includes('đã được sử dụng')) {
+        return res.status(400).json({ error: err.message });
+      }
+
       return res.status(500).json({ error: err.message });
     }
   };
@@ -29,7 +35,7 @@ class AuthController {
       // Lấy thông tin nhân viên vừa đăng nhập
       const employee = result.user.employee_id ? await EmployeeDAO.findById(result.user.employee_id) : null;
       const employeeObj = employee ? (employee.toObject ? employee.toObject() : employee) : null;
-      
+
       return res.status(200).json({ user: result.user, token: result.token, employee: employeeObj });
     } catch (err) {
       console.error('AuthController.login error:', err);
@@ -79,7 +85,7 @@ class AuthController {
 
       const userObj = await UserDAO.findEmployAcc(req.params.id);
       if (!userObj) return res.status(404).json({ message: 'Not found' });
-      
+
       return res.status(200).json({ user: userObj, employee: employeeObj });
     } catch (err) {
       console.error('AuthController.login error:', err);
@@ -94,7 +100,7 @@ class AuthController {
 
       const employeeObj = await EmployeeDAO.findById(userObj.employee_id);
       if (!employeeObj) return res.status(404).json({ message: 'Not found' });
-      
+
       return res.status(200).json({ user: userObj, employee: employeeObj });
     } catch (err) {
       console.error('AuthController.login error:', err);
@@ -180,7 +186,7 @@ class AuthController {
       // Lấy thông tin nhân viên vừa đăng nhập
       const patient = result.user.patient_id ? await PatientDAO.findById(result.user.patient_id) : null;
       const patientObj = patient ? (patient.toObject ? patient.toObject() : patient) : null;
-      
+
       return res.status(200).json({ user: result.user, token: result.token, patient: patientObj });
     } catch (err) {
       console.error('AuthController.login error:', err);

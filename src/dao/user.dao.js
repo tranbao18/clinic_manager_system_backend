@@ -89,6 +89,8 @@ class UserDAO extends BaseDAO {
         return "Nu.";
       case "Receptionist":
         return "Re.";
+      case "Pharmacist":
+        return "Ph."
       default:
         return "Us."; // fallback prefix nếu role không khớp
     }
@@ -130,7 +132,7 @@ class UserDAO extends BaseDAO {
     try {
       const transporter = createTransporter();
       const fromEmail = getEnvValue('FROM_EMAIL') || getEnvValue('SMTP_USER');
-      
+
       const info = await transporter.sendMail({
         from: fromEmail,
         to: toEmail,
@@ -144,7 +146,7 @@ class UserDAO extends BaseDAO {
       // Cải thiện error message
       const host = getEnvValue('SMTP_HOST');
       const port = getEnvValue('SMTP_PORT') || '587';
-      
+
       if (err.code === "ECONNREFUSED") {
         throw new Error(
           `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
@@ -195,7 +197,7 @@ class UserDAO extends BaseDAO {
     try {
       const transporter = createTransporter();
       const fromEmail = getEnvValue('FROM_EMAIL') || getEnvValue('SMTP_USER');
-      
+
       console.log(`📧 Sending reset password email to: ${toEmail}`);
       const info = await transporter.sendMail({
         from: fromEmail,
@@ -211,9 +213,9 @@ class UserDAO extends BaseDAO {
       // Cải thiện error message
       const host = getEnvValue('SMTP_HOST');
       const port = getEnvValue('SMTP_PORT') || '587';
-      
+
       console.error(`❌ Error sending reset password email to ${toEmail}:`, err);
-      
+
       if (err.code === "ECONNREFUSED") {
         throw new Error(
           `Không thể kết nối đến SMTP server tại ${host}:${port}. ` +
@@ -253,7 +255,7 @@ class UserDAO extends BaseDAO {
       } while (existing);
 
       const newPassword = this.generateRandomString(9);
-      
+
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       const userDoc = await usersModel.create({
@@ -293,7 +295,7 @@ class UserDAO extends BaseDAO {
       const user = userDoc.toObject();
       delete user.password_hash;
       user.generated_password = newPassword;
-      
+
       console.log(newUsername);
       console.log(newPassword);
 
@@ -315,7 +317,7 @@ class UserDAO extends BaseDAO {
       // Tạo Token
       const payload = { sub: user._id.toString(), username: user.username, role: user.role };
       const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.TOKEN_EXPIRE });
-      
+
       const userObj = user.toObject();
       delete userObj.password_hash;
       return { user: userObj, token };

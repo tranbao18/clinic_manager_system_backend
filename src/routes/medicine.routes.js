@@ -27,11 +27,11 @@ const upload = multer({
   }
 });
 
-router.post('/', auth(["Admin", "Accountant"]), validator.createMedicine(), validate, ctrl.create);
-router.post('/import', auth(["Admin", "Accountant"]), upload.single('file'), ctrl.import);
-router.get('/', auth(process.env.ALLROLE) , ctrl.findAll);
+router.post('/', auth(["Admin", "Accountant", "Pharmacist"]), validator.createMedicine(), validate, ctrl.create);
+router.post('/import', auth(["Admin", "Accountant", "Pharmacist"]), upload.single('file'), ctrl.import);
+router.get('/', auth(process.env.ALLROLE), ctrl.findAll);
 router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
-router.put('/:id', auth(["Admin", "Accountant"]), validator.updateMedicine(), validate, ctrl.update);
+router.put('/:id', auth(["Admin", "Accountant", "Pharmacist"]), validator.updateMedicine(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
 // Bulk delete (pass { ids: [...] } in body). Use ?hard=true for permanent delete.
 router.post('/bulk-delete', auth("Admin"), ctrl.bulkDelete);

@@ -7,6 +7,10 @@ class EmployeeController {
       const result = await dao.create(req.body);
       res.status(201).json(result);
     } catch (err) {
+      // Xử lý lỗi duplicate key (email đã tồn tại)
+      if (err.code === 11000 && err.keyPattern && err.keyPattern.email) {
+        return res.status(400).json({ error: "Email này đã được sử dụng bởi nhân viên khác" });
+      }
       res.status(500).json({ error: err.message });
     }
   };
@@ -40,6 +44,10 @@ class EmployeeController {
       const result = await dao.update(req.params.id, req.body);
       res.json(result);
     } catch (err) {
+      // Xử lý lỗi duplicate key (email đã tồn tại)
+      if (err.code === 11000 && err.keyPattern && err.keyPattern.email) {
+        return res.status(400).json({ error: "Email này đã được sử dụng bởi nhân viên khác" });
+      }
       res.status(500).json({ error: err.message });
     }
   };
@@ -60,7 +68,7 @@ class EmployeeController {
       if (remove && remove._id) {
         await UserDao.delete(remove._id);
       }
-      
+
       res.json({ message: 'Deleted' });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -68,20 +76,20 @@ class EmployeeController {
   };
 
   async getAllDoctor(req, res) {
-      try {
-        const doctors = await dao.findDoc();
+    try {
+      const doctors = await dao.findDoc();
 
-        res.status(200).json({
-          success: true,
-          data: doctors
-        });
-      } catch (error) {
-        res.status(500).json({
-          success: false,
-          message: "Không thể lấy danh sách bác sĩ",
-          error: error.message
-        });
-      }
+      res.status(200).json({
+        success: true,
+        data: doctors
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: "Không thể lấy danh sách bác sĩ",
+        error: error.message
+      });
+    }
   };
 }
 
