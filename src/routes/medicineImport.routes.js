@@ -35,5 +35,6 @@ router.get('/', auth(["Admin", "Accountant", "Pharmacist"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant", "Pharmacist"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant", "Pharmacist"]), validator.updateMedicineImport(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

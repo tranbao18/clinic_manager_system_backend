@@ -90,6 +90,15 @@ class PayrollController {
     }
   };
 
+  async restore(req, res) {
+    try {
+      await dao.restore(req.params.id);
+      res.json({ message: 'Restored' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
   //------------------------------------------------
   // 1) Gửi bảng lương theo employee_id (tháng hiện tại)
   //------------------------------------------------

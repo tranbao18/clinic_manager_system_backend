@@ -11,5 +11,6 @@ router.get('/', auth(process.env.ALLROLE) , ctrl.findAll);
 router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
 router.put('/:id', auth(["Admin", "Receptionist"]), validator.updatePatient(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

@@ -3,6 +3,9 @@ import notificationDao from '../dao/notification.dao.js';
 import UserDAO from '../dao/user.dao.js';
 import Patient from '../models/patient.model.js';
 import EmployeeDAO from '../dao/employee.dao.js';
+import InvoiceDAO from '../dao/invoice.dao.js';
+import Notification from '../models/notification.model.js';
+import AppointmentService from '../services/appointment.service.js';
 
 class AppointmentController {
   async create(req, res) {
@@ -152,12 +155,22 @@ class AppointmentController {
 
   async remove(req, res) {
     try {
-      await dao.delete(req.params.id);
-      res.json({ message: 'Deleted' });
+      await AppointmentService.deleteCascade(req.params.id);
+      res.json({ message: 'Appointment deleted with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   };
+  
+  async restore(req, res) {
+    try {
+      await AppointmentService.restoreCascade(req.params.id);
+      res.json({ message: 'Appointment restore with cascade' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
 }
 
 export default new AppointmentController();

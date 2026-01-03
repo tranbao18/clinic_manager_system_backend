@@ -49,5 +49,6 @@ router.get('/', auth(["Admin", "Accountant"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updatePayroll(), validate, ctrl.update);
 router.delete('/:id', auth(["Admin", "Accountant"]), ctrl.remove);
+router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
 export default router;

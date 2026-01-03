@@ -1,5 +1,5 @@
 import dao from '../dao/employee.dao.js';
-import UserDao from '../dao/user.dao.js';
+import EmployeeService from '../services/employee.service.js';
 
 class EmployeeController {
   async create(req, res) {
@@ -55,21 +55,28 @@ class EmployeeController {
   async remove(req, res) {
     try {
       // Support permanent delete via query param ?hard=true
-      const remove = await UserDao.findEmployAcc(req.params.id);
       if (req.query && req.query.hard === 'true') {
-        await dao.hardDelete(req.params.id);
-        // also delete user account if exists
-        if (remove && remove._id) {
-          await UserDao.delete(remove._id);
-        }
-        return res.json({ message: 'Permanently deleted' });
+        await EmployeeService.deleteCascade(req.params.id, true);
+        res.json({ message: 'Hard deleted with cascade' });
       }
+
       await dao.delete(req.params.id);
       if (remove && remove._id) {
         await UserDao.delete(remove._id);
       }
 
       res.json({ message: 'Deleted' });
+      await EmployeeService.deleteCascade(req.params.id);
+      res.json({ message: 'Deleted with cascade' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  async restore(req, res) {
+    try {
+      await EmployeeService.restoreCascade(req.params.id);
+      res.json({ message: 'Employee restore with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
