@@ -16,6 +16,13 @@ export default class BaseDAO {
     return await this.model.find(filter);
   }
 
+  async findRestore(filter = {}) {
+    if (filter.disabled === undefined) {
+      filter.disabled = true;
+    }
+    return await this.model.find(filter);
+  }
+
   async findById(id) {
     return await this.model.findOne({ _id: id, disabled: false });
   }

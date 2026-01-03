@@ -60,12 +60,6 @@ class EmployeeController {
         res.json({ message: 'Hard deleted with cascade' });
       }
 
-      await dao.delete(req.params.id);
-      if (remove && remove._id) {
-        await UserDao.delete(remove._id);
-      }
-
-      res.json({ message: 'Deleted' });
       await EmployeeService.deleteCascade(req.params.id);
       res.json({ message: 'Deleted with cascade' });
     } catch (err) {
