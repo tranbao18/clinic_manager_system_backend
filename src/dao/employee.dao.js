@@ -34,8 +34,8 @@ class EmployeeDAO extends BaseDAO {
 
   async findDoc() {
     if (!employeeModel) throw new Error('Employee DAO has not been initialized. Call injectDB(conn) first.');
-    return employeeModel.findDoc({
-          role: "Doctor",
+    return employeeModel.find({
+          position: "Bác sĩ",
           disabled: false
         }).select("_id fullname email phone").exec();
   }
