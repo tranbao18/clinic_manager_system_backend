@@ -1,9 +1,10 @@
+import mongoose from 'mongoose';
+
 import dao from '../dao/invoice.dao.js';
 import medicalRecordDao from '../dao/medicalRecord.dao.js';
 import notificationDao from '../dao/notification.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import InvoiceService from '../services/invoice.service.js';
-import mongoose from 'mongoose';
 
 /**
  * Trừ số lượng thuốc từ medicine-imports sử dụng thuật toán FEFO (First Expired First Out)
@@ -14,7 +15,6 @@ async function deductMedicineFromInventory(prescription) {
   // Xử lý medicine_id có thể là object (khi populate) hoặc string/ObjectId
   let medicineId = prescription.medicine_id;
   if (medicineId && typeof medicineId === 'object') {
-    // Nếu là object, lấy _id hoặc toString()
     medicineId = medicineId._id || medicineId.toString();
   }
 
@@ -208,7 +208,6 @@ class InvoiceController {
         });
       }
 
-      // Trừ số lượng thuốc từ medicine-imports trước khi tạo invoice
       console.log(`💊 [createFromMedicalRecord] Bắt đầu trừ thuốc cho ${medicalRecord.prescriptions.length} loại thuốc`);
 
       for (const prescription of medicalRecord.prescriptions) {
@@ -217,7 +216,7 @@ class InvoiceController {
             medicine: prescription.medicine_id,
             quantity: prescription.quantity
           });
-          // Gọi helper function độc lập (không phụ thuộc vào this)
+
           await deductMedicineFromInventory(prescription);
         } catch (err) {
           console.error('❌ [createFromMedicalRecord] Lỗi khi trừ thuốc từ kho:', err);
@@ -226,15 +225,12 @@ class InvoiceController {
             error: err.message,
             stack: err.stack
           });
-          // Tiếp tục với các prescription khác, không block việc tạo invoice
         }
       }
       console.log(`✅ [createFromMedicalRecord] Hoàn thành trừ thuốc, bắt đầu tạo invoice`);
 
-      // Lấy patient_id
       const patientId = medicalRecord.patient_id._id || medicalRecord.patient_id;
 
-      // Tạo invoice mới
       const invoiceData = {
         patient_id: patientId,
         appointment_id: appointmentId,
@@ -244,19 +240,16 @@ class InvoiceController {
 
       const result = await dao.create(invoiceData);
 
-      // Populate để trả về đầy đủ thông tin
       const populatedInvoice = await dao.model
         .findById(result._id)
         .populate('patient_id')
         .populate('appointment_id')
         .exec();
 
-      // Tạo thông báo cho Accountant và Admin khi có hóa đơn mới
       try {
         const patientName = populatedInvoice.patient_id?.fullname || 'Bệnh nhân';
         const amount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(populatedInvoice.total_amount);
 
-        // Thông báo cho Accountant
         await notificationDao.createForRole('Accountant', {
           type: 'invoice_created',
           title: 'Hóa đơn mới',
@@ -286,11 +279,8 @@ class InvoiceController {
 
   async findAll(req, res) {
     try {
-      // Allow query param ?disabled=true to fetch soft-deleted records.
-      // Restrict access to disabled list to Admin only for extra safety.
       const filter = {};
       if (req.query.disabled !== undefined) {
-        // If requesting disabled items, ensure the user is Admin
         if (!req.user || req.user.role !== 'Admin') {
           return res.status(403).json({ error: 'Không có quyền xem mục Thùng rác' });
         }
@@ -343,7 +333,6 @@ class InvoiceController {
   async findByPatientId(req, res) {
     try {
       const result = await dao.findByPatientId(req.params.id);
-      // findByPatientId trả về array, có thể rỗng
       res.json(Array.isArray(result) ? result : []);
     } catch (err) {
       res.status(500).json({ error: err.message });

@@ -146,8 +146,6 @@ class PaymentController {
       if (!payment) {
         return res.status(404).json({ error: 'Thanh toán không tồn tại' });
       }
-
-      // Xóa payment (soft delete)
       await dao.delete(id);
 
       // Cập nhật invoice status sau khi xóa payment

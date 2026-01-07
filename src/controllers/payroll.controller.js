@@ -1,8 +1,9 @@
+import XLSX from 'xlsx';
+import { parse } from 'csv-parse/sync';
+
 import dao from '../dao/payroll.dao.js';
 import Payroll from '../models/payroll.model.js';
 import Employee from '../models/employee.model.js';
-import XLSX from 'xlsx';
-import { parse } from 'csv-parse/sync';
 
 class PayrollController {
   async create(req, res) {
@@ -36,14 +37,13 @@ class PayrollController {
   async update(req, res) {
     try {
       const { id } = req.params;
-      const { sendEmail } = req.query; // Query param để bật/tắt gửi email
+      const { sendEmail } = req.query;
 
       // Cập nhật payroll
       const result = await dao.update(id, req.body);
 
       // Tự động gửi email nếu sendEmail=true (mặc định là true)
       const shouldSendEmail = sendEmail !== 'false';
-
       if (shouldSendEmail && result) {
         try {
           // Gửi email với payroll đã cập nhật
@@ -58,7 +58,6 @@ class PayrollController {
             message: "Cập nhật lương thành công và đã gửi email cho nhân viên"
           });
         } catch (emailError) {
-          // Nếu gửi email thất bại, vẫn trả về kết quả cập nhật nhưng có cảnh báo
           console.error("❌ Lỗi gửi email sau khi cập nhật lương:", emailError);
           const resultObj = result.toObject ? result.toObject() : (result._doc || result);
           return res.json({
@@ -99,9 +98,7 @@ class PayrollController {
     }
   };
 
-  //------------------------------------------------
   // 1) Gửi bảng lương theo employee_id (tháng hiện tại)
-  //------------------------------------------------
   async sendPayrollToEmployee(req, res) {
     try {
       const { employee_id } = req.params;
@@ -117,9 +114,7 @@ class PayrollController {
     }
   }
 
-  //------------------------------------------------
   // 2) Gửi bảng lương hàng loạt theo employee_id
-  //------------------------------------------------
   async sendPayrollBulk(req, res) {
     try {
       const { employee_ids } = req.body;
@@ -138,9 +133,7 @@ class PayrollController {
     }
   }
 
-  //------------------------------------------------
   // 3) Gửi bảng lương theo payroll_id
-  //------------------------------------------------
   async sendPayrollById(req, res) {
     try {
       const { payroll_id } = req.params;
@@ -155,9 +148,7 @@ class PayrollController {
     }
   }
 
-  //------------------------------------------------
   // 4) Gửi hàng loạt theo payroll_id
-  //------------------------------------------------
   async sendPayrollBulkById(req, res) {
     try {
       const { payroll_ids } = req.body;
@@ -176,9 +167,7 @@ class PayrollController {
     }
   }
 
-  //------------------------------------------------
   // 5) Import bảng lương từ file Excel/CSV
-  //------------------------------------------------
   async import(req, res) {
     try {
       console.log('📥 Payroll import endpoint called');
@@ -193,23 +182,18 @@ class PayrollController {
       const results = {
         success: 0,
         failed: 0,
-        skipped: 0, // ✅ các dòng bị bỏ qua (đã có bảng lương trong tháng đó)
+        skipped: 0, // các dòng bị bỏ qua (đã có bảng lương trong tháng đó)
         errors: []  // vẫn giữ để frontend hiển thị chi tiết (kể cả skipped/failed)
       };
 
-      // Hàm escape regex để tránh ký tự đặc biệt trong email/tên
       const escapeRegex = (str = "") =>
         String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-      // Hàm chuẩn hóa key header: bỏ dấu tiếng Việt, khoảng trắng, ký tự đặc biệt, về lowercase
       const normalizeKey = (key = "") =>
         String(key)
           .normalize("NFD")
           .replace(/[\u0300-\u036f]/g, "")
           .toLowerCase()
           .replace(/[^a-z0-9]/g, "");
-
-      // Tạo map { normalizedKey -> originalKey } cho từng dòng
       const buildKeyMap = (row) => {
         const map = {};
         Object.keys(row || {}).forEach((k) => {
@@ -218,7 +202,6 @@ class PayrollController {
         return map;
       };
 
-      // Lấy giá trị theo danh sách alias header, không phụ thuộc hoa/thường, dấu, khoảng trắng
       const getValueByAliases = (row, keyMap, aliases = []) => {
         if (!row) return undefined;
         // 1. Thử khớp chính xác theo normalized key
@@ -228,7 +211,6 @@ class PayrollController {
             return row[keyMap[normAlias]];
           }
         }
-        // 2. Thử khớp "chứa" (includes) để bắt các header variant
         const keys = Object.keys(keyMap);
         for (const alias of aliases) {
           const normAlias = normalizeKey(alias);
@@ -240,27 +222,20 @@ class PayrollController {
         return undefined;
       };
 
-      // Hàm parse ngày tháng
       const parseDate = (dateValue) => {
         if (!dateValue) return null;
-
-        // Nếu đã là Date object
         if (dateValue instanceof Date) {
           return dateValue;
         }
 
-        // Nếu là số (Excel date serial number)
         if (typeof dateValue === 'number') {
-          // Excel date bắt đầu từ 1900-01-01, nhưng có bug nên cần +1
           const excelEpoch = new Date(1899, 11, 30);
           const date = new Date(excelEpoch.getTime() + dateValue * 24 * 60 * 60 * 1000);
           return date;
         }
 
-        // Nếu là string, thử parse
         if (typeof dateValue === 'string') {
           const trimmed = dateValue.trim();
-          // Thử các format phổ biến
           const formats = [
             /^\d{4}-\d{2}-\d{2}$/, // YYYY-MM-DD
             /^\d{2}\/\d{2}\/\d{4}$/, // DD/MM/YYYY
@@ -339,7 +314,6 @@ class PayrollController {
             }
           });
 
-          // Xác nhận header hợp lệ nếu có ít nhất name/email và basic_salary
           if (
             (colIndex.name !== -1 || colIndex.email !== -1) &&
             colIndex.basic !== -1
@@ -413,7 +387,6 @@ class PayrollController {
             deductions: deductions,
             net_salary: netSalary,
             paydate: paydate,
-            // i là index 0-based trong sheet, +1 để ra số dòng thực tế trong Excel
             rowNumber: i + 1
           });
         }
@@ -574,7 +547,7 @@ class PayrollController {
             disabled: false
           });
 
-          // ✅ Nếu đã có bảng lương tháng đó -> tính là "skipped" chứ không phải "failed"
+          // Nếu đã có bảng lương tháng đó -> tính là "skipped" chứ không phải "failed"
           if (existingPayroll) {
             results.skipped++;
             results.errors.push({

@@ -1,8 +1,9 @@
+import XLSX from 'xlsx';
+import { parse } from 'csv-parse/sync';
+
 import dao from '../dao/medicine.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import MedicineService from '../services/medicine.service.js';
-import XLSX from 'xlsx';
-import { parse } from 'csv-parse/sync';
 
 class MedicineController {
   async create(req, res) {
@@ -97,7 +98,6 @@ class MedicineController {
     }
   };
 
-  // Bulk delete (soft or hard depending on ?hard=true)
   async bulkDelete(req, res) {
     try {
       const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body && req.body.ids ? req.body.ids : []);
@@ -106,12 +106,10 @@ class MedicineController {
       }
 
       if (req.query && req.query.hard === 'true') {
-        // permanent removal
         if (typeof dao.hardDeleteMany === 'function') {
           await dao.hardDeleteMany(ids);
           return res.json({ message: 'Permanently deleted' });
         } else {
-          // fallback: delete one by one
           for (const id of ids) {
             await dao.hardDelete(id);
           }
@@ -119,7 +117,6 @@ class MedicineController {
         }
       }
 
-      // soft delete many
       if (typeof dao.deleteMany === 'function') {
         await dao.deleteMany(ids);
       } else {
@@ -144,7 +141,7 @@ class MedicineController {
       const results = {
         success: 0,
         failed: 0,
-        skipped: 0, // ✅ các dòng bị bỏ qua (trùng thuốc)
+        skipped: 0, // các dòng bị bỏ qua (trùng thuốc)
         errors: []
       };
 

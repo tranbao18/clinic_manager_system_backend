@@ -1,5 +1,4 @@
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 
 import UserDAO from '../dao/user.dao.js';
 import EmployeeDAO from '../dao/employee.dao.js';
@@ -111,22 +110,18 @@ class AuthController {
     }
   };
 
-  // Update account (employee fields) - user can update their own employee profile; Admin can update any account
   async updateAccount(req, res) {
     try {
       const requester = req.user || {};
       const requesterId = requester.sub || requester.userId || requester._id;
 
-      // Allow update if requester is Admin or updating their own account
       if (requester.role !== 'Admin' && String(requesterId) !== String(req.params.id)) {
         return res.status(403).json({ message: 'Không có quyền cập nhật tài khoản này' });
       }
 
-      // Find user
       const userObj = await UserDAO.findById(req.params.id);
       if (!userObj) return res.status(404).json({ message: 'User not found' });
 
-      // Only allow updating employee fields via this endpoint
       const allowedEmployeeFields = ['fullname', 'dob', 'phone', 'address', 'email'];
       const employeeUpdate = {};
       for (const key of allowedEmployeeFields) {
@@ -138,7 +133,6 @@ class AuthController {
         updatedEmployee = await EmployeeDAO.update(userObj.employee_id, employeeUpdate);
       }
 
-      // Optionally allow updating some user-level fields (none for now). Return updated objects.
       const freshUser = await UserDAO.findById(req.params.id);
       const freshEmployee = updatedEmployee || (userObj.employee_id ? await EmployeeDAO.findById(userObj.employee_id) : null);
 

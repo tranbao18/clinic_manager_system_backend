@@ -1,9 +1,10 @@
+import XLSX from 'xlsx';
+import { parse } from 'csv-parse/sync';
+
 import dao from '../dao/medicineImport.dao.js';
 import Medicine from '../models/medicine.model.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import Employee from '../models/employee.model.js';
-import XLSX from 'xlsx';
-import { parse } from 'csv-parse/sync';
 
 class MedicineImportController {
   async create(req, res) {
@@ -77,7 +78,7 @@ class MedicineImportController {
       const results = {
         success: 0,
         failed: 0,
-        skipped: 0, // ✅ các dòng bị bỏ qua (trùng tên thuốc + nhà cung cấp)
+        skipped: 0, // các dòng bị bỏ qua (trùng tên thuốc + nhà cung cấp)
         errors: []
       };
 

@@ -263,4 +263,3 @@ class VNPayController {
 }
 
 export default new VNPayController();
-

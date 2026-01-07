@@ -7,6 +7,7 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/payroll.validator.js';
 
+// Kế thừa
 // Cấu hình multer để xử lý file upload (lưu trong memory)
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -27,26 +28,17 @@ const upload = multer({
     }
 });
 
-// ⚠️ QUAN TRỌNG: Route cụ thể phải đặt TRƯỚC route động (/:id, :employee_id, etc.)
-// Route cụ thể như /bulk, /import phải đặt trước route động để tránh Express nhầm
-
-// Gửi bảng lương hàng loạt theo employee_id (phải đặt TRƯỚC /send/:employee_id)
 router.post("/send/bulk", auth(["Admin", "Accountant"]), ctrl.sendPayrollBulk);
-// Gửi bảng lương theo employee_id
 router.post("/send/:employee_id", auth(["Admin", "Accountant"]), ctrl.sendPayrollToEmployee);
-
-// Gửi bảng lương hàng loạt theo payroll_id (phải đặt TRƯỚC /send/payroll/:payroll_id)
 router.post("/send/payroll/bulk", auth(["Admin", "Accountant"]), ctrl.sendPayrollBulkById);
-// Gửi bảng lương theo payroll_id
 router.post("/send/payroll/:payroll_id", auth(["Admin", "Accountant"]), ctrl.sendPayrollById);
 
-// Route import phải đặt TRƯỚC route /:id để tránh Express nhầm /import là :id
 router.post('/import', auth(["Admin", "Accountant"]), upload.single('file'), ctrl.import);
-
-// Các route CRUD
 router.post('/', auth(["Admin", "Accountant"]), validator.createPayroll(), validate, ctrl.create);
+
 router.get('/', auth(["Admin", "Accountant"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant"]), ctrl.findById);
+
 router.put('/:id', auth(["Admin", "Accountant"]), validator.updatePayroll(), validate, ctrl.update);
 router.delete('/:id', auth(["Admin", "Accountant"]), ctrl.remove);
 router.put('/:id/restore', auth("Admin"), ctrl.restore);

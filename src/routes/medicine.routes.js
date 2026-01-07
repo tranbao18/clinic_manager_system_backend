@@ -7,6 +7,7 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/medicine.validator.js';
 
+// Kế thừa
 // Cấu hình multer để xử lý file upload (lưu trong memory)
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -29,12 +30,13 @@ const upload = multer({
 
 router.post('/', auth(["Admin", "Accountant", "Pharmacist"]), validator.createMedicine(), validate, ctrl.create);
 router.post('/import', auth(["Admin", "Accountant", "Pharmacist"]), upload.single('file'), ctrl.import);
+
 router.get('/', auth(process.env.ALLROLE), ctrl.findAll);
 router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
+
 router.put('/:id', auth(["Admin", "Accountant", "Pharmacist"]), validator.updateMedicine(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
 router.put('/:id/restore', auth("Admin"), ctrl.restore);
-// Bulk delete (pass { ids: [...] } in body). Use ?hard=true for permanent delete.
 router.post('/bulk-delete', auth("Admin"), ctrl.bulkDelete);
 
 export default router;

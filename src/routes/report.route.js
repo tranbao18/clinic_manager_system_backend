@@ -1,58 +1,21 @@
-import express from "express";
-import ReportController from "../controllers/report.controller.js";
-import authMiddleware from "../../middleware/auth.middleware.js";
-
+import express from 'express';
 const router = express.Router();
 
-router.get(
-  "/medicine/inventory",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getMedicineInventory
-);
-router.get(
-  "/medicine/inventory/quantity",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getTotalMedicineQuantity
-);
-router.get(
-  "/medicine/inventory/value",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getTotalMedicineValue
-);
+import ctrl from "../controllers/report.controller.js";
+import auth from "../../middleware/auth.middleware.js";
 
-router.get(
-  "/cashflow",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getCashflow
-);
-router.get(
-  "/cashflow/month",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getCashflowByMonth
-);
-router.get(
-  "/cashflow/year",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getCashflowByYear
-);
+router.get("/medicine/inventory", auth(["Admin", "Accountant"]), ctrl.getMedicineInventory);
+router.get("/medicine/inventory/quantity", auth(["Admin", "Accountant"]), ctrl.getTotalMedicineQuantity);
+router.get("/medicine/inventory/value", auth(["Admin", "Accountant"]), ctrl.getTotalMedicineValue);
 
-router.get(
-  "/profit-loss/daily",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getProfitLossDaily
-);
-router.get(
-  "/profit-loss/monthly",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getProfitLossMonthly
-);
-router.get(
-  "/profit-loss/yearly",
-  authMiddleware(["Admin", "Accountant"]),
-  ReportController.getProfitLossYearly
-);
+router.get("/cashflow", auth(["Admin", "Accountant"]), ctrl.getCashflow);
+router.get("/cashflow/month", auth(["Admin", "Accountant"]), ctrl.getCashflowByMonth);
+router.get("/cashflow/year", auth(["Admin", "Accountant"]), ctrl.getCashflowByYear);
 
-// Export reports (CSV or HTML for printing)
-router.get("/export", authMiddleware(["Admin", "Accountant"]), ReportController.exportReport);
+router.get("/profit-loss/daily", auth(["Admin", "Accountant"]), ctrl.getProfitLossDaily);
+router.get("/profit-loss/monthly", auth(["Admin", "Accountant"]), ctrl.getProfitLossMonthly);
+router.get("/profit-loss/yearly", auth(["Admin", "Accountant"]), ctrl.getProfitLossYearly);
+
+router.get("/export", auth(["Admin", "Accountant"]), ctrl.exportReport);
 
 export default router;

@@ -7,6 +7,7 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import validator from '../validators/medicineImport.validator.js';
 
+// Kế thừa
 // Cấu hình multer để xử lý file upload (lưu trong memory)
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -29,10 +30,11 @@ const upload = multer({
 
 router.post('/', auth(["Admin", "Accountant", "Pharmacist"]), validator.createMedicineImport(), validate, ctrl.create);
 router.post('/import', auth(["Admin", "Accountant", "Pharmacist"]), upload.single('file'), ctrl.import);
-// Route để cập nhật số lượng theo file (file chứa medicine_id, quantity)
 router.post('/update-quantities', auth(["Admin", "Accountant", "Pharmacist"]), upload.single('file'), ctrl.updateQuantities);
+
 router.get('/', auth(["Admin", "Accountant", "Pharmacist"]), ctrl.findAll);
 router.get('/:id', auth(["Admin", "Accountant", "Pharmacist"]), ctrl.findById);
+
 router.put('/:id', auth(["Admin", "Accountant", "Pharmacist"]), validator.updateMedicineImport(), validate, ctrl.update);
 router.delete('/:id', auth("Admin"), ctrl.remove);
 router.put('/:id/restore', auth("Admin"), ctrl.restore);

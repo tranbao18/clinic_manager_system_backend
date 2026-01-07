@@ -6,7 +6,7 @@ import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
 import { body } from 'express-validator';
 
-// Tạo payment URL (cần auth)
+// Kế thừa
 router.post(
     '/vnpay/create',
     auth(['Admin', 'Accountant']),
@@ -18,12 +18,8 @@ router.post(
     ctrl.createPaymentUrl
 );
 
-// Return URL từ VNPay (không cần auth, VNPay sẽ redirect về đây)
 router.get('/vnpay-return', ctrl.returnUrl);
-
-// IPN URL từ VNPay (không cần auth, VNPay sẽ gọi webhook)
 router.get('/vnpay-ipn', ctrl.ipnUrl);
 router.post('/vnpay-ipn', ctrl.ipnUrl);
 
 export default router;
-

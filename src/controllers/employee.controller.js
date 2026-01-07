@@ -17,7 +17,6 @@ class EmployeeController {
 
   async findAll(req, res) {
     try {
-      // Truyền query params vào dao để hỗ trợ filter disabled
       const filter = {};
       if (req.query.disabled !== undefined) {
         filter.disabled = req.query.disabled === 'true';
@@ -54,7 +53,6 @@ class EmployeeController {
 
   async remove(req, res) {
     try {
-      // Support permanent delete via query param ?hard=true
       if (req.query && req.query.hard === 'true') {
         await EmployeeService.deleteCascade(req.params.id, true);
         res.json({ message: 'Hard deleted with cascade' });

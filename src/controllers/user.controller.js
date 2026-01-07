@@ -1,5 +1,6 @@
-import dao from '../dao/user.dao.js';
 import bcrypt from "bcryptjs";
+
+import dao from '../dao/user.dao.js';
 
 class UserController {
   async create(req, res) {
