@@ -8,8 +8,8 @@ import validator from '../validators/employee.validator.js';
 
 router.post('/', auth("Admin"), validator.createEmployee(), validate, ctrl.create);
 
+router.get('/getalldoc', auth("Patient"), ctrl.getAllDoctor);
 router.get('/', auth(["Admin", "Receptionist","Doctor"]), ctrl.findAll);
-router.get('/getalldoc', ctrl.getAllDoctor);
 router.get('/:id', auth(process.env.ALLROLE), ctrl.findById);
 
 router.put('/:id', auth("Admin"), validator.updateEmployee(), validate, ctrl.update);
