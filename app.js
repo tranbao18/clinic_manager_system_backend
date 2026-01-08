@@ -1,7 +1,4 @@
 import dotenv from "dotenv";
-
-// QUAN TRỌNG: Phải gọi dotenv.config() TRƯỚC KHI import bất kỳ module nào
-// để đảm bảo environment variables được load trước khi các class khởi tạo
 dotenv.config();
 
 import connectDB from './src/config/db.js';

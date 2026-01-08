@@ -8,14 +8,13 @@ import BaseDAO from './base.dao.js';
 
 let usersModel = null;
 
-// Hàm helper để lấy và clean giá trị từ env (loại bỏ dấu ngoặc kép và trim)
+// Kế thừa
 function getEnvValue(key, defaultValue = null) {
   const value = process.env[key];
   if (!value) return defaultValue;
   // Loại bỏ dấu ngoặc kép ở đầu và cuối nếu có, sau đó trim
   return value.replace(/^["']|["']$/g, '').trim();
 }
-
 // Hàm kiểm tra cấu hình SMTP có đầy đủ không
 function isSMTPConfigured() {
   const host = getEnvValue('SMTP_HOST');
@@ -23,7 +22,6 @@ function isSMTPConfigured() {
   const pass = getEnvValue('SMTP_PASS');
   return !!(host && user && pass);
 }
-
 // Hàm tạo transporter nodemailer (lazy creation)
 function createTransporter() {
   if (!isSMTPConfigured()) {
@@ -58,6 +56,7 @@ function createTransporter() {
     },
   });
 }
+//
 
 class UserDAO extends BaseDAO {
   constructor() {
@@ -92,11 +91,11 @@ class UserDAO extends BaseDAO {
       case "Pharmacist":
         return "Ph."
       default:
-        return "Us."; // fallback prefix nếu role không khớp
+        return "Us.";
     }
   }
 
-  // Hàm gửi email credentials
+  // Hàm gửi email cấp tài khoản
   async sendCredentialsEmail(toEmail, username, password, employeeName = "") {
     if (!toEmail) throw new Error("No recipient email provided");
 
@@ -168,7 +167,7 @@ class UserDAO extends BaseDAO {
     }
   }
 
-  // Hàm gửi email credentials
+  // Hàm gửi email reset mật khẩu
   async sendRePassEmail(toEmail, username, password, employeeName = "") {
     if (!toEmail) throw new Error("No recipient email provided");
 
@@ -397,22 +396,21 @@ class UserDAO extends BaseDAO {
     }
 
     if (!email) {
-      console.warn("⚠️ Không tìm thấy email nhân viên để gửi mật khẩu reset.");
+      // console.warn("⚠️ Không tìm thấy email nhân viên để gửi mật khẩu reset.");
       return {
         message: "Reset mật khẩu thành công. Lưu ý: Không tìm thấy email nhân viên để gửi mật khẩu mới.",
         password: newPassword, // Trả về password để admin có thể thông báo thủ công
       };
     } else {
       try {
-        console.log(`📧 Đang gửi email reset password cho ${fullname} (${email})`);
+        // console.log(`📧 Đang gửi email reset password cho ${fullname} (${email})`);
         await this.sendRePassEmail(email, user.username, newPassword, fullname);
         console.info("✅ Password reset email đã được gửi thành công");
         return {
           message: "Reset mật khẩu thành công. Mật khẩu mới đã được gửi qua email.",
         };
       } catch (err) {
-        console.error("❌ Lỗi gửi email reset mật khẩu:", err);
-        // Vẫn trả về thành công nhưng có cảnh báo về email
+        // console.error("❌ Lỗi gửi email reset mật khẩu:", err);
         return {
           message: `Reset mật khẩu thành công. Tuy nhiên, không thể gửi email: ${err.message}`,
           password: newPassword, // Trả về password để admin có thể thông báo thủ công
@@ -433,7 +431,6 @@ class UserDAO extends BaseDAO {
     if (!user.employee_id || !user.employee_id.email) {
       throw new Error("Tài khoản này không có thông tin email");
     }
-
     if (user.employee_id.email !== email) {
       throw new Error("Email không khớp với username");
     }

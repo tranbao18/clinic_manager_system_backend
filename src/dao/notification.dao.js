@@ -58,7 +58,6 @@ class NotificationDAO extends BaseDAO {
       try {
         const created = await this.model.insertMany(notifications);
         console.log(`🔔 [NotificationDAO] createForRole: created=${created.length} notifications for role=${role}`);
-        // broadcast each created notification
         try {
           created.forEach(c => broadcastNotification(c));
         } catch (e) {

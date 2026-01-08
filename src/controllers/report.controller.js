@@ -3,9 +3,6 @@ import XLSX from "xlsx";
 import ReportDAO from "../dao/report.dao.js";
 
 class ReportController {
-  // =======================================
-  // LẤY TỒN KHO TỪNG LOẠI DƯỢC PHẨM
-  // =======================================
   async getMedicineInventory(req, res) {
     try {
       const list = await ReportDAO.getMedicineInventoryList();
@@ -18,10 +15,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
-  // =======================================
-  // TỔNG SỐ LƯỢNG TỒN KHO (tất cả thuốc)
-  // =======================================
   async getTotalMedicineQuantity(req, res) {
     try {
       const total = await ReportDAO.getTotalMedicineQuantity();
@@ -34,10 +27,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
-  // =======================================
-  // TỔNG GIÁ TRỊ TỒN KHO
-  // =======================================
   async getTotalMedicineValue(req, res) {
     try {
       const total = await ReportDAO.getTotalMedicineValue();
@@ -51,9 +40,7 @@ class ReportController {
     }
   }
 
-  // ==================================================
-  // 1) API thu – chi theo ngày
-  // ==================================================
+  // 1) API thu – chi
   async getCashflow(req, res) {
     try {
       const { startDate, endDate } = req.query;
@@ -73,10 +60,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
-  // ==================================================
-  // 2) API thu – chi theo tháng
-  // ==================================================
   async getCashflowByMonth(req, res) {
     try {
       const { startDate, endDate } = req.query;
@@ -97,10 +80,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
-  // ==================================================
-  // 3) API thu – chi theo năm
-  // ==================================================
   async getCashflowByYear(req, res) {
     try {
       const { startYear, endYear } = req.query;
@@ -123,9 +102,7 @@ class ReportController {
     }
   }
 
-  // ==================================================
-  // 4) API tính lãi/lỗ
-  // ==================================================
+  // 2) API tính lãi/lỗ
   async getProfitLossDaily(req, res) {
     try {
       const { startDate, endDate } = req.query;
@@ -177,7 +154,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
   async getProfitLossMonthly(req, res) {
     try {
       const { startDate, endDate } = req.query;
@@ -225,7 +201,6 @@ class ReportController {
       return res.status(500).json({ success: false });
     }
   }
-
   async getProfitLossYearly(req, res) {
     try {
       const { startYear, endYear } = req.query;
@@ -270,6 +245,7 @@ class ReportController {
     }
   }
 
+  // Kế thừa
   // Export report (CSV or HTML for PDF printing)
   // GET /api/reports/export?type=medicine-inventory|profit-loss-monthly|cashflow&format=csv|pdf&startDate=...&endDate=...
   async exportReport(req, res) {
@@ -478,6 +454,7 @@ class ReportController {
       return res.status(500).json({ error: err.message || "Export failed" });
     }
   }
+  //
 }
 
 export default new ReportController();

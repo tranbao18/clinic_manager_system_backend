@@ -5,9 +5,6 @@ import PurchaseTransaction from '../models/purchaseTransaction.model.js';
 import Payroll from '../models/payroll.model.js';
 
 class ReportDAO {
-  // =======================
-  // TỒN KHO TỪNG LOẠI THUỐC
-  // =======================
   async getMedicineInventoryList() {
     return await MedicineImport.aggregate([
       { $match: { disabled: false } },
@@ -39,10 +36,6 @@ class ReportDAO {
       }
     ]);
   }
-
-  // ==========================
-  // TỔNG TẤT CẢ SỐ LƯỢNG TỒN KHO
-  // ==========================
   async getTotalMedicineQuantity() {
     const result = await MedicineImport.aggregate([
       { $match: { disabled: false } },
@@ -56,10 +49,6 @@ class ReportDAO {
 
     return result[0]?.total_remaining || 0;
   }
-
-  // ==========================
-  // TỔNG GIÁ TRỊ TỒN KHO
-  // ==========================
   async getTotalMedicineValue() {
     const result = await MedicineImport.aggregate([
       { $match: { disabled: false } },
@@ -74,9 +63,7 @@ class ReportDAO {
     return result[0]?.total_value || 0;
   }
 
-  // ==========================
-  // 1) Thu - Chi theo ngày
-  // ==========================
+  // 1) Gom theo ngày
   async getPaymentsByDateRange(start, end) {
     return Payment.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -89,7 +76,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getMedicinePurchaseByDateRange(start, end) {
     return PurchaseTransaction.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -102,7 +88,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getPayrollByDateRange(start, end) {
     return Payroll.aggregate([
       { $match: { paydate: { $gte: start, $lte: end }, disabled: false } },
@@ -115,7 +100,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getFinancialSummary(start, end) {
     const [income, medicineCost, payrollCost] = await Promise.all([
       this.getPaymentsByDateRange(start, end),
@@ -126,9 +110,7 @@ class ReportDAO {
     return { income, medicineCost, payrollCost };
   }
 
-  // ==========================
   // 2) Gom theo tháng (YYYY-MM)
-  // ==========================
   async getPaymentsByMonth(start, end) {
     return Payment.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -141,7 +123,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getMedicinePurchaseByMonth(start, end) {
     return PurchaseTransaction.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -154,7 +135,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getPayrollByMonth(start, end) {
     return Payroll.aggregate([
       { $match: { paydate: { $gte: start, $lte: end }, disabled: false } },
@@ -167,7 +147,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getFinancialSummaryByMonth(start, end) {
     const [income, medicineCost, payrollCost] = await Promise.all([
       this.getPaymentsByMonth(start, end),
@@ -178,9 +157,7 @@ class ReportDAO {
     return { income, medicineCost, payrollCost };
   }
 
-  // ==========================
   // 3) Gom theo năm (YYYY)
-  // ==========================
   async getPaymentsByYear(start, end) {
     return Payment.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -193,7 +170,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getMedicinePurchaseByYear(start, end) {
     return PurchaseTransaction.aggregate([
       { $match: { date: { $gte: start, $lte: end }, disabled: false } },
@@ -206,7 +182,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getPayrollByYear(start, end) {
     return Payroll.aggregate([
       { $match: { paydate: { $gte: start, $lte: end }, disabled: false } },
@@ -219,7 +194,6 @@ class ReportDAO {
       { $sort: { _id: 1 } }
     ]);
   }
-
   async getFinancialSummaryByYear(start, end) {
     const [income, medicineCost, payrollCost] = await Promise.all([
       this.getPaymentsByYear(start, end),

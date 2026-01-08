@@ -4,10 +4,7 @@ import invoiceDao from '../dao/invoice.dao.js';
 import Payment from '../models/payment.model.js';
 
 class VNPayController {
-    /**
-     * Tạo payment URL từ VNPay
-     * POST /api/payments/vnpay/create
-     */
+    // Kế thừa
     async createPaymentUrl(req, res) {
         try {
             const { invoice_id, bankCode } = req.body;
@@ -74,10 +71,6 @@ class VNPayController {
         }
     }
 
-    /**
-     * Xử lý callback từ VNPay (Return URL)
-     * GET /api/payments/vnpay-return
-     */
     async returnUrl(req, res) {
         try {
             console.log('🔔 VNPay Return URL - Request received!');
@@ -191,10 +184,6 @@ class VNPayController {
         }
     }
 
-    /**
-     * Xử lý IPN (Instant Payment Notification) từ VNPay
-     * POST /api/payments/vnpay-ipn
-     */
     async ipnUrl(req, res) {
         try {
             const vnp_Params = req.query;
@@ -260,6 +249,7 @@ class VNPayController {
             return res.status(500).json({ RspCode: '99', Message: err.message });
         }
     }
+    //
 }
 
 export default new VNPayController();

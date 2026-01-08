@@ -18,7 +18,6 @@ class MedicineImportController {
 
   async findAll(req, res) {
     try {
-      // Truyền query params vào dao để hỗ trợ filter disabled
       const filter = {};
       if (req.query.disabled !== undefined) {
         filter.disabled = req.query.disabled === 'true';
@@ -67,6 +66,7 @@ class MedicineImportController {
     }
   };
 
+  // Kế thừa
   async import(req, res) {
     try {
       if (!req.file) {
@@ -1117,6 +1117,7 @@ class MedicineImportController {
       res.status(500).json({ error: err.message || 'Lỗi khi xử lý file update-quantities' });
     }
   };
+  //
 }
 
 export default new MedicineImportController();

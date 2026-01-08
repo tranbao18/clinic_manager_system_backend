@@ -1,7 +1,5 @@
 export default class BaseDAO {
   static async injectDB(conn) {
-    // initialize DAO with DB connection if needed (Mongoose models are already imported)
-    // kept for API compatibility: call this from src/config/db.js
     return;
   }
 
@@ -51,7 +49,6 @@ export default class BaseDAO {
     );
   }
 
-  // Hard delete (permanent) - removes document from DB
   async hardDelete(id) {
     return await this.model.findByIdAndDelete(id);
   }

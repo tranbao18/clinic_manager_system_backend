@@ -9,7 +9,6 @@ class AppointmentController {
   async create(req, res) {
     try {
       const created = await dao.create(req.body);
-      // populate patient and doctor so clients get fullname immediately
       let result = created;
       try {
         result = await dao.model
@@ -21,6 +20,7 @@ class AppointmentController {
         console.warn("Could not populate appointment after create:", e.message || e);
       }
 
+      // Kế thừa
       // Tạo thông báo cho Doctor khi có lịch hẹn mới
       if (result.doctor_id) {
         try {
@@ -89,7 +89,7 @@ class AppointmentController {
       } else {
         console.log('ℹ️ [Appointment] No doctor_id in appointment, skipping notification');
       }
-      // Broadcast notification to Receptionists as well (non-blocking)
+
       (async () => {
         try {
           const patientName = (result.patient_id && result.patient_id.fullname) ? result.patient_id.fullname : (await Patient.findById(result.patient_id)).fullname || 'Bệnh nhân';
@@ -120,6 +120,7 @@ class AppointmentController {
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
+    //
   };
 
   async findAll(req, res) {
@@ -128,7 +129,6 @@ class AppointmentController {
       if (req.query.disabled !== undefined) {
         filter.disabled = req.query.disabled === 'true';
       }
-      // populate patient and doctor so frontend can use fullname directly when available
       try {
         const result = await dao.model.find(filter)
           .populate('patient_id', 'fullname')
@@ -136,7 +136,7 @@ class AppointmentController {
           .exec();
         return res.json(result);
       } catch (e) {
-        console.warn('Could not populate appointments in findAll:', e.message || e);
+        console.warn('Không thể lấy ra appointments trong findAll:', e.message || e);
         const result = await dao.findAll(filter);
         return res.json(result);
       }
@@ -177,8 +177,6 @@ class AppointmentController {
 
   async update(req, res) {
     try {
-      const oldAppointment = await dao.findById(req.params.id);
-
       const result = await dao.update(req.params.id, req.body);
       res.json(result);
     } catch (err) {
@@ -186,29 +184,26 @@ class AppointmentController {
     }
   };
 
+  // Kế thừa
   async remove(req, res) {
     try {
       const hard = req.query && req.query.hard === 'true';
 
-      // Check appointment existence regardless of disabled flag
       const appointmentRaw = await dao.model.findById(req.params.id).exec();
       if (!appointmentRaw) {
         return res.status(404).json({ error: 'Appointment not found' });
       }
 
       if (hard) {
-        // permanent delete
         await dao.hardDelete(req.params.id);
         return res.json({ message: 'Appointment hard deleted with cascade (permanent)' });
       }
 
       if (appointmentRaw.disabled) {
-        // already soft-deleted
         return res.json({ message: 'Appointment already deleted' });
       }
 
       if (appointmentRaw.status === 'Completed') {
-        // business rule: completed appointments cannot be deleted
         return res.status(400).json({ error: 'Completed appointment cannot be deleted' });
       }
 
@@ -218,6 +213,7 @@ class AppointmentController {
       res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async restore(req, res) {
     try {

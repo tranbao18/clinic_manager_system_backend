@@ -17,17 +17,15 @@ class MedicineController {
 
   async findAll(req, res) {
     try {
-      // Truyền query params vào dao để hỗ trợ filter disabled
       const filter = {};
       if (req.query.disabled !== undefined) {
         filter.disabled = req.query.disabled === 'true';
       }
       const result = await dao.findAll(filter);
 
-      // Tính số lượng còn lại cho mỗi thuốc từ medicine-imports
+      // Tính số lượng còn lại cho mỗi thuốc từ medicine imports
       const medicinesWithInventory = await Promise.all(
         result.map(async (medicine) => {
-          // Với lean(), medicine đã là plain object
           const medicineId = medicine._id;
 
           const inventory = await MedicineImport.aggregate([
@@ -98,6 +96,7 @@ class MedicineController {
     }
   };
 
+  // Kế thừa
   async bulkDelete(req, res) {
     try {
       const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body && req.body.ids ? req.body.ids : []);
@@ -460,6 +459,7 @@ class MedicineController {
       res.status(500).json({ error: err.message || 'Lỗi khi import file' });
     }
   };
+  //
 }
 
 export default new MedicineController();

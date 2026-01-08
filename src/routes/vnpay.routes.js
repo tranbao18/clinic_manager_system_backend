@@ -17,6 +17,7 @@ router.post(
     validate,
     ctrl.createPaymentUrl
 );
+//
 
 router.get('/vnpay-return', ctrl.returnUrl);
 router.get('/vnpay-ipn', ctrl.ipnUrl);

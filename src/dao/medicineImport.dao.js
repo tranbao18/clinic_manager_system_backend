@@ -1,9 +1,8 @@
 import MedicineImport from '../models/medicineImport.model.js';
 import BaseDAO from './base.dao.js';
+
 class MedicineImportDAO extends BaseDAO {
   async injectDB(conn) {
-    // initialize DAO with DB connection if needed (Mongoose models are already imported)
-    // kept for API compatibility: call this from src/config/db.js
     return;
   }
 
@@ -12,7 +11,6 @@ class MedicineImportDAO extends BaseDAO {
   }
 
   async findAll(filter = {}) {
-    // Hỗ trợ filter disabled giống BaseDAO
     if (filter.disabled === undefined) {
       filter.disabled = false;
     }
@@ -56,7 +54,6 @@ class MedicineImportDAO extends BaseDAO {
       data.remaining = data.quantity;
     }
     const result = await this.model.create(data);
-    // Populate sau khi create để trả về dữ liệu đầy đủ
     const populated = await this.model.findById(result._id)
       .populate({
         path: 'medicine_id',
@@ -75,7 +72,6 @@ class MedicineImportDAO extends BaseDAO {
 
   async update(id, data) {
     const result = await this.model.findByIdAndUpdate(id, data, { new: true });
-    // Populate sau khi update để trả về dữ liệu đầy đủ
     if (result) {
       const populated = await this.model.findById(result._id)
         .populate({

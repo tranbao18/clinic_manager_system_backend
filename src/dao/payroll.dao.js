@@ -1,8 +1,9 @@
 import nodemailer from "nodemailer";
+
 import Payroll from "../models/payroll.model.js";
-import Employee from "../models/employee.model.js";
 import BaseDAO from './base.dao.js';
 
+// Kế thừa
 function getEnvValue(key, defaultValue = null) {
   const value = process.env[key];
   if (!value) return defaultValue;
@@ -42,6 +43,7 @@ function createTransporter() {
     tls: { rejectUnauthorized: false },
   });
 }
+//
 
 class PayrollDAO extends BaseDAO {
   async injectDB(conn) {
@@ -52,7 +54,6 @@ class PayrollDAO extends BaseDAO {
     super(Payroll);
   }
 
-  // Override findAll để populate employee_id
   async findAll(filter = {}) {
     if (filter.disabled === undefined) {
       filter.disabled = false;
@@ -60,14 +61,12 @@ class PayrollDAO extends BaseDAO {
     return await Payroll.find(filter).populate("employee_id");
   }
 
-  // Override findById để populate employee_id
   async findById(id) {
     return await Payroll.findOne({ _id: id, disabled: false }).populate("employee_id");
   }
 
-  //---------------------------------------------
+
   // 1) GỬI THEO EMPLOYEE ID (tháng hiện tại)
-  //---------------------------------------------
   async sendMonthlyPayrollEmail(employeeId) {
     try {
       if (!isSMTPConfigured()) {
@@ -94,9 +93,7 @@ class PayrollDAO extends BaseDAO {
     }
   }
 
-  //---------------------------------------------
   // 2) GỬI THEO PAYROLL ID
-  //---------------------------------------------
   async sendPayrollByPayrollId(payrollId) {
     try {
       if (!isSMTPConfigured()) {
@@ -112,9 +109,8 @@ class PayrollDAO extends BaseDAO {
     }
   }
 
-  //---------------------------------------------
+  // Kế thừa
   // 3) HÀM DÙNG CHUNG ĐỂ GỬI EMAIL
-  //---------------------------------------------
   async _sendEmailForPayroll(payroll) {
     try {
       if (!isSMTPConfigured()) {
@@ -198,10 +194,9 @@ class PayrollDAO extends BaseDAO {
       throw err;
     }
   }
+  //
 
-  //---------------------------------------------
   // 4) Gửi hàng loạt theo employee_id
-  //---------------------------------------------
   async sendBulkMonthlyPayroll(employees = []) {
     const results = [];
 
@@ -217,9 +212,7 @@ class PayrollDAO extends BaseDAO {
     return results;
   }
 
-  //---------------------------------------------
   // 5) Gửi hàng loạt theo payroll_id
-  //---------------------------------------------
   async sendBulkPayrollByIds(payrollIds = []) {
     const results = [];
 
@@ -235,6 +228,7 @@ class PayrollDAO extends BaseDAO {
     return results;
   }
 
+  // Kế thừa
   // Gửi email cho payroll cụ thể (theo payroll_id)
   async sendPayrollEmailByPayrollId(payrollId) {
     try {
@@ -326,6 +320,7 @@ class PayrollDAO extends BaseDAO {
       throw err;
     }
   }
+  //
 }
 
 export default new PayrollDAO();

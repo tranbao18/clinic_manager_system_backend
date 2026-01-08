@@ -3,6 +3,7 @@ import invoiceDao from '../dao/invoice.dao.js';
 import Payment from '../models/payment.model.js';
 
 class PaymentController {
+  // Kế thừa
   async create(req, res) {
     try {
       const { invoice_id, amount } = req.body;
@@ -46,6 +47,7 @@ class PaymentController {
       res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async findAll(req, res) {
     try {
@@ -79,6 +81,7 @@ class PaymentController {
     }
   };
 
+  // Kế thừa
   async update(req, res) {
     try {
       const { id } = req.params;
@@ -136,19 +139,18 @@ class PaymentController {
       res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async remove(req, res) {
     try {
       const { id } = req.params;
 
-      // Lấy payment trước khi xóa để cập nhật invoice status
       const payment = await dao.findById(id);
       if (!payment) {
         return res.status(404).json({ error: 'Thanh toán không tồn tại' });
       }
       await dao.delete(id);
 
-      // Cập nhật invoice status sau khi xóa payment
       const invoice = await invoiceDao.findById(payment.invoice_id);
       if (invoice) {
         const existingPayments = await Payment.find({

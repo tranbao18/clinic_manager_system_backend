@@ -5,7 +5,6 @@ import EmployeeDAO from '../dao/employee.dao.js';
 import PatientDAO from '../dao/patient.dao.js';
 
 class AuthController {
-  // register: Tạo NV (tạm chưa có shift_schedule), sau đó cấp Acc cho NV vừa tạo
   async register(req, res) {
     try {
       const { role, employee } = req.body;
@@ -110,6 +109,7 @@ class AuthController {
     }
   };
 
+  // Kế thừa
   async updateAccount(req, res) {
     try {
       const requester = req.user || {};
@@ -142,6 +142,7 @@ class AuthController {
       return res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async resetpass(req, res) {
     try {

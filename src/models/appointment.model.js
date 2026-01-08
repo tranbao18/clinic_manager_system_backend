@@ -21,7 +21,6 @@ const appointmentSchema = new Schema({
   }, {
   toJSON: {
     transform: (doc, ret) => {
-      // Preserve full datetime; clients can format as needed
       ret.appointment_date = ret.appointment_date ? ret.appointment_date.toISOString() : null;
       return ret;
     }

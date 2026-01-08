@@ -9,7 +9,6 @@ import validator from '../validators/invoice.validator.js';
 router.post('/', auth(["Admin", "Accountant", "Doctor"]), validator.createInvoice(), validate, ctrl.create);
 router.post('/from-medical-record/:medicalRecordId', auth(["Admin", "Accountant", "Doctor"]), validator.createFromMedicalRecord(), validate, ctrl.createFromMedicalRecord);
 
-// List invoices (hỗ trợ ?disabled=true)
 router.get('/', auth(["Admin", "Accountant"]) , ctrl.findAll);
 router.get('/patient/:id', auth(["Admin", "Accountant", "Doctor"]), ctrl.findByPatientId);
 router.get('/:id', auth(["Admin", "Accountant", "Doctor"]), ctrl.findById);

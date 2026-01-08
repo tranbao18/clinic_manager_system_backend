@@ -3,6 +3,7 @@ import UserDAO from "../dao/user.dao.js";
 import User from "../models/user.model.js";
 import notificationDao from "../dao/notification.dao.js";
 
+// Kế thừa
 class ScheduleController {
     // Map role từ User sang position tiếng Việt
     mapRoleToPosition(role) {
@@ -390,5 +391,5 @@ class ScheduleController {
         }
     }
 }
-
+//
 export default new ScheduleController();

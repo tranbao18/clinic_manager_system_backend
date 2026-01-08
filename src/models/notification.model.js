@@ -11,8 +11,8 @@ const notificationSchema = new Schema({
   },
   title: { type: String, required: true },
   message: { type: String, required: true },
-  related_id: { type: Schema.Types.ObjectId }, // ID của appointment, medical_record, invoice, etc.
-  related_type: { type: String }, // 'appointment', 'medical_record', 'invoice', etc.
+  related_id: { type: Schema.Types.ObjectId }, // ID của appointment, medical_record, invoice, ...
+  related_type: { type: String }, // 'appointment', 'medical_record', 'invoice', ...
   read: { type: Boolean, default: false },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },

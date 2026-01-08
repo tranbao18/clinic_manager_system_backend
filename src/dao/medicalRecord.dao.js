@@ -1,9 +1,8 @@
 import MedicalRecord from '../models/medicalRecord.model.js';
 import BaseDAO from './base.dao.js';
+
 class MedicalRecordDAO extends BaseDAO {
   async injectDB(conn) {
-    // initialize DAO with DB connection if needed (Mongoose models are already imported)
-    // kept for API compatibility: call this from src/config/db.js
     return;
   }
 
@@ -11,7 +10,6 @@ class MedicalRecordDAO extends BaseDAO {
     super(MedicalRecord);
   }
 
-  // Override findAll to populate referenced fields for medical records
   async findAll(filter = {}) {
     if (filter.disabled === undefined) {
       filter.disabled = false;

@@ -1,10 +1,11 @@
 import crypto from 'crypto';
 import qs from 'qs';
 
+// Kế thừa
 /**
  * VNPay Utility
  * Hỗ trợ tạo payment URL và verify callback từ VNPay
- */
+*/
 class VNPay {
     constructor() {
         // Không load config trong constructor vì dotenv có thể chưa được load
@@ -50,7 +51,7 @@ class VNPay {
      * @param {string} params.orderType - Loại đơn hàng
      * @param {string} params.locale - Ngôn ngữ (vn/en)
      * @returns {string} Payment URL
-     */
+    */
     createPaymentUrl(params) {
         // Load config nếu chưa load (lazy loading)
         this._loadConfig();
@@ -181,7 +182,7 @@ class VNPay {
      * Verify callback từ VNPay
      * @param {Object} vnp_Params - Params từ VNPay callback
      * @returns {Object} {isValid, responseCode, transactionStatus, ...}
-     */
+    */
     verifyReturnUrl(vnp_Params) {
         // Load config nếu chưa load (lazy loading)
         this._loadConfig();
@@ -220,9 +221,7 @@ class VNPay {
         };
     }
 
-    /**
-     * Format date theo format VNPay yêu cầu (yyyyMMddHHmmss)
-     */
+    // Format date theo format VNPay yêu cầu (yyyyMMddHHmmss)
     formatDate(date) {
         const year = date.getFullYear();
         const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -233,9 +232,7 @@ class VNPay {
         return `${year}${month}${day}${hours}${minutes}${seconds}`;
     }
 
-    /**
-     * Sắp xếp object theo key và encode values (theo format VNPay)
-     */
+    // Sắp xếp object theo key và encode values (theo format VNPay)
     sortObject(obj) {
         const sorted = {};
         const keys = Object.keys(obj).sort();
@@ -248,9 +245,7 @@ class VNPay {
         return sorted;
     }
 
-    /**
-     * Lấy message từ response code
-     */
+    // Lấy message từ response code
     getResponseMessage(responseCode) {
         const responseMessages = {
             '00': 'Giao dịch thành công',
@@ -269,6 +264,6 @@ class VNPay {
         return responseMessages[responseCode] || 'Lỗi không xác định';
     }
 }
+//
 
 export default new VNPay();
-

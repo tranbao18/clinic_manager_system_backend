@@ -10,7 +10,6 @@ router.post('/', auth(["Admin"]), validator.createNotification(), validate, ctrl
 
 router.get('/unread-count', auth([]), ctrl.getUnreadCount);
 router.get('/', auth([]), validator.getNotifications(), validate, ctrl.findAll);
-router.get('/:id', auth([]), ctrl.findById);
 
 router.put('/:id/read', auth([]), validator.markAsRead(), validate, ctrl.markAsRead);
 router.put('/read-all', auth([]), ctrl.markAllAsRead);
@@ -18,10 +17,9 @@ router.put('/read-all', auth([]), ctrl.markAllAsRead);
 router.delete('/:id', auth([]), ctrl.remove);
 router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
-// SSE endpoint for notifications stream
+// Kế thừa
 router.get('/stream', (req, res) => {
     try {
-        // Accept token via query param or cookie
         const token = req.query.token || (req.cookies && req.cookies.token);
         if (!token) {
             res.status(401).end('Unauthorized');
@@ -36,7 +34,6 @@ router.get('/stream', (req, res) => {
             return;
         }
 
-        // Establish SSE headers
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',
@@ -47,7 +44,6 @@ router.get('/stream', (req, res) => {
         const { addClient } = require('../utils/notificationBroadcaster.js');
         addClient(res, payload);
 
-        // keep-alive ping
         const keepAlive = setInterval(() => {
             try {
                 res.write(':\n\n');
@@ -64,5 +60,7 @@ router.get('/stream', (req, res) => {
         res.status(500).end();
     }
 });
+//
+router.get('/:id', auth([]), ctrl.findById);
 
 export default router;

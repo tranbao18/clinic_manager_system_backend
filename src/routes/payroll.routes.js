@@ -27,6 +27,7 @@ const upload = multer({
         }
     }
 });
+//
 
 router.post("/send/bulk", auth(["Admin", "Accountant"]), ctrl.sendPayrollBulk);
 router.post("/send/:employee_id", auth(["Admin", "Accountant"]), ctrl.sendPayrollToEmployee);

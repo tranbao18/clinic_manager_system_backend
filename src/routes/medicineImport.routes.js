@@ -27,6 +27,7 @@ const upload = multer({
     }
   }
 });
+//
 
 router.post('/', auth(["Admin", "Accountant", "Pharmacist"]), validator.createMedicineImport(), validate, ctrl.create);
 router.post('/import', auth(["Admin", "Accountant", "Pharmacist"]), upload.single('file'), ctrl.import);

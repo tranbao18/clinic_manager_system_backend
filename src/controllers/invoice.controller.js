@@ -6,6 +6,7 @@ import notificationDao from '../dao/notification.dao.js';
 import MedicineImport from '../models/medicineImport.model.js';
 import InvoiceService from '../services/invoice.service.js';
 
+// Kế thừa
 /**
  * Trừ số lượng thuốc từ medicine-imports sử dụng thuật toán FEFO (First Expired First Out)
  * @param {Object} prescription - Prescription object với medicine_id và quantity
@@ -137,6 +138,7 @@ async function deductMedicineFromInventory(prescription) {
     console.log(`✅ [deductMedicineFromInventory] Hoàn thành trừ thuốc. Medicine ID: ${medicineId}, Đã trừ: ${totalDeducted}/${requiredQuantity}`);
   }
 }
+//
 
 class InvoiceController {
 
@@ -149,6 +151,7 @@ class InvoiceController {
     }
   };
 
+  // Kế thừa
   async createFromMedicalRecord(req, res) {
     try {
       const { medicalRecordId } = req.params;
@@ -164,15 +167,11 @@ class InvoiceController {
       if (!medicalRecord) {
         return res.status(404).json({ error: 'Hồ sơ y tế không tồn tại' });
       }
-
-      // Kiểm tra có appointment_id không
       if (!medicalRecord.appointment_id) {
         return res.status(400).json({
           error: 'Hồ sơ y tế phải có lịch hẹn để tạo hóa đơn. Vui lòng liên kết hồ sơ với lịch hẹn trước.'
         });
       }
-
-      // Kiểm tra có prescriptions không
       if (!medicalRecord.prescriptions || medicalRecord.prescriptions.length === 0) {
         return res.status(400).json({
           error: 'Hồ sơ y tế phải có toa thuốc để tạo hóa đơn'
@@ -276,6 +275,7 @@ class InvoiceController {
       res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async findAll(req, res) {
     try {

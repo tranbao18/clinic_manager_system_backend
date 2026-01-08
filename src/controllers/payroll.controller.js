@@ -34,6 +34,7 @@ class PayrollController {
     }
   };
 
+  // Kế thừa
   async update(req, res) {
     try {
       const { id } = req.params;
@@ -79,6 +80,7 @@ class PayrollController {
       res.status(500).json({ error: err.message });
     }
   };
+  //
 
   async remove(req, res) {
     try {
@@ -98,7 +100,6 @@ class PayrollController {
     }
   };
 
-  // 1) Gửi bảng lương theo employee_id (tháng hiện tại)
   async sendPayrollToEmployee(req, res) {
     try {
       const { employee_id } = req.params;
@@ -113,8 +114,6 @@ class PayrollController {
       res.status(400).json({ message: err.message });
     }
   }
-
-  // 2) Gửi bảng lương hàng loạt theo employee_id
   async sendPayrollBulk(req, res) {
     try {
       const { employee_ids } = req.body;
@@ -133,7 +132,6 @@ class PayrollController {
     }
   }
 
-  // 3) Gửi bảng lương theo payroll_id
   async sendPayrollById(req, res) {
     try {
       const { payroll_id } = req.params;
@@ -147,8 +145,6 @@ class PayrollController {
       res.status(400).json({ message: err.message });
     }
   }
-
-  // 4) Gửi hàng loạt theo payroll_id
   async sendPayrollBulkById(req, res) {
     try {
       const { payroll_ids } = req.body;
@@ -167,7 +163,7 @@ class PayrollController {
     }
   }
 
-  // 5) Import bảng lương từ file Excel/CSV
+  // Kế thừa
   async import(req, res) {
     try {
       console.log('📥 Payroll import endpoint called');
@@ -594,6 +590,7 @@ class PayrollController {
       res.status(500).json({ error: err.message || 'Lỗi khi import file' });
     }
   }
+  //
 }
 
 export default new PayrollController();

@@ -12,13 +12,11 @@ class NotificationController {
 
   async findAll(req, res) {
     try {
-      // Debug log: who is calling this endpoint and incoming auth header
       console.log('🔍 [NotificationController] findAll called', {
         userPayload: req.user,
         authHeader: req.headers ? req.headers.authorization || req.headers.Authorization : undefined,
         query: req.query,
       });
-      // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       const userRole = req.user.role;
 
@@ -26,9 +24,6 @@ class NotificationController {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
 
-      // Build filter from query params only. Do NOT limit by role here:
-      // notifications are created per-recipient (recipient_id) so querying by recipient_id
-      // is sufficient to return only notifications intended for the user.
       const filter = {};
       if (req.query.read !== undefined) {
         filter.read = req.query.read === 'true';
@@ -45,15 +40,14 @@ class NotificationController {
     }
   }
 
+  // Kế thừa
   async getUnreadCount(req, res) {
     try {
-      // Debug log: who is calling this endpoint and incoming auth header
       console.log('🔍 [NotificationController] getUnreadCount called', {
         userPayload: req.user,
         authHeader: req.headers ? req.headers.authorization || req.headers.Authorization : undefined,
         query: req.query,
       });
-      // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       const userRole = req.user.role;
 
@@ -73,10 +67,10 @@ class NotificationController {
       res.status(500).json({ error: err.message });
     }
   }
+  //
 
   async markAsRead(req, res) {
     try {
-      // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -94,7 +88,6 @@ class NotificationController {
 
   async markAllAsRead(req, res) {
     try {
-      // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -109,7 +102,6 @@ class NotificationController {
 
   async findById(req, res) {
     try {
-      // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });

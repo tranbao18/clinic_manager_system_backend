@@ -1,15 +1,14 @@
 import crypto from 'crypto';
 
 const ALGO = 'aes-256-gcm';
-const KEY_LEN = 32; // 256 bits
+const KEY_LEN = 32;
 
 // key: Buffer length 32 (symmetric key) - quản lý an toàn bằng KMS
 export function encryptField(plaintext, key) {
-  const iv = crypto.randomBytes(12); // 96-bit recommended for GCM
+  const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv(ALGO, key, iv);
   const encrypted = Buffer.concat([cipher.update(String(plaintext), 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
-  // return base64 objects for storage
   return {
     ciphertext: encrypted.toString('base64'),
     iv: iv.toString('base64'),
