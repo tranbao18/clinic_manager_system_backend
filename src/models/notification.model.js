@@ -3,10 +3,10 @@ const Schema = mongoose.Schema;
 
 const notificationSchema = new Schema({
   recipient_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  recipient_role: { type: String, enum: ['Admin', 'Doctor', 'Nurse', 'Receptionist', 'Accountant'], required: true },
+  recipient_role: { type: String, enum: ['Admin', 'Doctor', 'Nurse', 'Receptionist', 'Accountant', 'Pharmacist'], required: true },
   type: {
     type: String,
-    enum: ['appointment_created', 'medical_record_created', 'invoice_created', 'payment_created', 'appointment_completed'],
+    enum: ['appointment_created', 'medical_record_created', 'invoice_created', 'payment_created', 'appointment_completed', 'schedule_updated'],
     required: true
   },
   title: { type: String, required: true },

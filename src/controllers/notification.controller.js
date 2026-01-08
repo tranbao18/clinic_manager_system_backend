@@ -12,6 +12,12 @@ class NotificationController {
 
   async findAll(req, res) {
     try {
+      // Debug log: who is calling this endpoint and incoming auth header
+      console.log('🔍 [NotificationController] findAll called', {
+        userPayload: req.user,
+        authHeader: req.headers ? req.headers.authorization || req.headers.Authorization : undefined,
+        query: req.query,
+      });
       // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       const userRole = req.user.role;
@@ -20,23 +26,17 @@ class NotificationController {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
 
+      // Build filter from query params only. Do NOT limit by role here:
+      // notifications are created per-recipient (recipient_id) so querying by recipient_id
+      // is sufficient to return only notifications intended for the user.
       const filter = {};
-
       if (req.query.read !== undefined) {
         filter.read = req.query.read === 'true';
       }
-
-      // Filter thông báo theo role để mỗi role chỉ thấy thông báo phù hợp
-      // Accountant: chỉ thấy invoice_created
-      // Doctor: chỉ thấy appointment_created
-      // Admin: thấy tất cả
-      // Receptionist, Nurse: không có thông báo cụ thể (có thể mở rộng sau)
-      if (userRole === 'Accountant') {
-        filter.type = 'invoice_created';
-      } else if (userRole === 'Doctor') {
-        filter.type = 'appointment_created';
+      // Optional: allow client to request only a specific type via ?type=...
+      if (req.query.type) {
+        filter.type = String(req.query.type);
       }
-      // Admin và các role khác không filter, sẽ thấy tất cả thông báo gửi cho họ
 
       const result = await dao.findByRecipient(userId, filter);
       res.json(result);
@@ -47,6 +47,12 @@ class NotificationController {
 
   async getUnreadCount(req, res) {
     try {
+      // Debug log: who is calling this endpoint and incoming auth header
+      console.log('🔍 [NotificationController] getUnreadCount called', {
+        userPayload: req.user,
+        authHeader: req.headers ? req.headers.authorization || req.headers.Authorization : undefined,
+        query: req.query,
+      });
       // JWT payload có field 'sub' chứa user._id
       const userId = req.user.sub || req.user.userId || req.user._id;
       const userRole = req.user.role;
@@ -55,13 +61,10 @@ class NotificationController {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
 
-      // Filter thông báo theo role để đếm đúng
+      // Filter thông báo theo query params only. Do not hardcode type by role.
       const filter = { disabled: false, read: false };
-
-      if (userRole === 'Accountant') {
-        filter.type = 'invoice_created';
-      } else if (userRole === 'Doctor') {
-        filter.type = 'appointment_created';
+      if (req.query.type) {
+        filter.type = String(req.query.type);
       }
 
       const count = await dao.getUnreadCount(userId, filter);
@@ -134,7 +137,7 @@ class NotificationController {
       res.status(500).json({ error: err.message });
     }
   }
-  
+
   async restore(req, res) {
     try {
       await dao.restore(req.params.id);
@@ -143,7 +146,7 @@ class NotificationController {
       res.status(500).json({ error: err.message });
     }
   };
-  
+
 }
 
 export default new NotificationController();

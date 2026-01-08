@@ -1,6 +1,7 @@
 import EmployeeDAO from "../dao/employee.dao.js";
 import UserDAO from "../dao/user.dao.js";
 import User from "../models/user.model.js";
+import notificationDao from "../dao/notification.dao.js";
 
 class ScheduleController {
     // Map role từ User sang position tiếng Việt
@@ -20,7 +21,7 @@ class ScheduleController {
         const DEFAULT_START = "08:00";
         const DEFAULT_END = "16:00";
         if (!raw) return [];
-        
+
         // Nếu là mảng
         if (Array.isArray(raw)) {
             return raw
@@ -77,12 +78,12 @@ class ScheduleController {
             if (userRole === "Admin") {
                 const employees = await EmployeeDAO.findAll();
                 const employeesWithSchedule = employees.filter((emp) => emp.shift_schedule);
-                
+
                 // Lấy thông tin user chỉ cho các employees có schedule để tối ưu
                 const employeeIds = employeesWithSchedule.map(emp => emp._id);
                 const users = await User.find({ employee_id: { $in: employeeIds } }).select('employee_id role').exec();
                 const userMap = new Map(users.map(u => [u.employee_id?.toString(), u.role]));
-                
+
                 const schedules = employeesWithSchedule.map((emp) => {
                     // Ưu tiên dùng position từ employee, fallback sang role từ user
                     let position = emp.position;
@@ -206,7 +207,7 @@ class ScheduleController {
                     return null;
                 }).filter(Boolean);
             }
-            
+
             // Cập nhật shift_schedule
             const updated = await EmployeeDAO.update(employee_id, {
                 shift_schedule: normalizedSchedule,
@@ -219,6 +220,47 @@ class ScheduleController {
             if ((!position || (typeof position === 'string' && position.trim() === "")) && user) {
                 position = this.mapRoleToPosition(user.role);
             }
+            // Tạo thông báo cho các role liên quan
+            // Nếu client truyền `notify_roles` thì dùng các role đó,
+            // ngược lại chỉ gửi cho role của employee (nếu biết).
+            (async () => {
+                try {
+                    const allowedRoles = ["Admin", "Doctor", "Nurse", "Receptionist", "Accountant", "Pharmacist"];
+                    let rolesToNotify = null;
+
+                    if (Array.isArray(req.body?.notify_roles) && req.body.notify_roles.length > 0) {
+                        rolesToNotify = req.body.notify_roles.filter(r => typeof r === 'string' && allowedRoles.includes(r));
+                    }
+
+                    if (!rolesToNotify || rolesToNotify.length === 0) {
+                        if (user && user.role && allowedRoles.includes(user.role)) {
+                            rolesToNotify = [user.role];
+                        } else {
+                            rolesToNotify = [];
+                        }
+                    }
+
+                    if (rolesToNotify.length > 0) {
+                        const employeeName = updated.fullname || "nhân viên";
+                        const title = "Lịch trực được cập nhật";
+                        const message = `Admin đã cập nhật lịch trực của ${employeeName}.`;
+
+                        await Promise.all(
+                            rolesToNotify.map((r) =>
+                                notificationDao.createForRole(r, {
+                                    type: "schedule_updated",
+                                    title,
+                                    message,
+                                    related_id: updated._id,
+                                    related_type: "schedule",
+                                })
+                            )
+                        );
+                    }
+                } catch (notifErr) {
+                    console.error("❌ [Schedule] Error creating notifications for roles:", notifErr);
+                }
+            })();
 
             return res.status(201).json({
                 employee_id: updated._id,
@@ -257,7 +299,7 @@ class ScheduleController {
                     return null;
                 }).filter(Boolean);
             }
-            
+
             // Cập nhật shift_schedule
             const updated = await EmployeeDAO.update(employee_id, {
                 shift_schedule: normalizedSchedule,
@@ -270,6 +312,48 @@ class ScheduleController {
             if ((!position || (typeof position === 'string' && position.trim() === "")) && user) {
                 position = this.mapRoleToPosition(user.role);
             }
+
+            // Tạo thông báo cho các role liên quan
+            // Nếu client truyền `notify_roles` thì dùng các role đó,
+            // ngược lại chỉ gửi cho role của employee (nếu biết).
+            (async () => {
+                try {
+                    const allowedRoles = ["Admin", "Doctor", "Nurse", "Receptionist", "Accountant", "Pharmacist"];
+                    let rolesToNotify = null;
+
+                    if (Array.isArray(req.body?.notify_roles) && req.body.notify_roles.length > 0) {
+                        rolesToNotify = req.body.notify_roles.filter(r => typeof r === 'string' && allowedRoles.includes(r));
+                    }
+
+                    if (!rolesToNotify || rolesToNotify.length === 0) {
+                        if (user && user.role && allowedRoles.includes(user.role)) {
+                            rolesToNotify = [user.role];
+                        } else {
+                            rolesToNotify = [];
+                        }
+                    }
+
+                    if (rolesToNotify.length > 0) {
+                        const employeeName = updated.fullname || "nhân viên";
+                        const title = "Lịch trực được cập nhật";
+                        const message = `Admin đã cập nhật lịch trực của ${employeeName}.`;
+
+                        await Promise.all(
+                            rolesToNotify.map((r) =>
+                                notificationDao.createForRole(r, {
+                                    type: "schedule_updated",
+                                    title,
+                                    message,
+                                    related_id: updated._id,
+                                    related_type: "schedule",
+                                })
+                            )
+                        );
+                    }
+                } catch (notifErr) {
+                    console.error("❌ [Schedule] Error creating notifications for roles:", notifErr);
+                }
+            })();
 
             return res.json({
                 employee_id: updated._id,

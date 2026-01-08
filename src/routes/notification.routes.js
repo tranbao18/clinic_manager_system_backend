@@ -18,4 +18,51 @@ router.put('/read-all', auth([]), ctrl.markAllAsRead);
 router.delete('/:id', auth([]), ctrl.remove);
 router.put('/:id/restore', auth("Admin"), ctrl.restore);
 
+// SSE endpoint for notifications stream
+router.get('/stream', (req, res) => {
+    try {
+        // Accept token via query param or cookie
+        const token = req.query.token || (req.cookies && req.cookies.token);
+        if (!token) {
+            res.status(401).end('Unauthorized');
+            return;
+        }
+        const jwt = require('jsonwebtoken');
+        let payload;
+        try {
+            payload = jwt.verify(String(token), process.env.JWT_SECRET);
+        } catch (e) {
+            res.status(401).end('Invalid token');
+            return;
+        }
+
+        // Establish SSE headers
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            Connection: 'keep-alive',
+        });
+        res.write(':ok\n\n');
+
+        const { addClient } = require('../utils/notificationBroadcaster.js');
+        addClient(res, payload);
+
+        // keep-alive ping
+        const keepAlive = setInterval(() => {
+            try {
+                res.write(':\n\n');
+            } catch (e) {
+                clearInterval(keepAlive);
+            }
+        }, 20000);
+
+        req.on('close', () => {
+            clearInterval(keepAlive);
+        });
+    } catch (err) {
+        console.error('SSE stream error:', err);
+        res.status(500).end();
+    }
+});
+
 export default router;

@@ -1,5 +1,6 @@
 import Notification from '../models/notification.model.js';
 import BaseDAO from './base.dao.js';
+import { broadcastNotification } from '../utils/notificationBroadcaster.js';
 
 class NotificationDAO extends BaseDAO {
   constructor() {
@@ -45,6 +46,7 @@ class NotificationDAO extends BaseDAO {
     // Tạo thông báo cho tất cả user có role này
     const User = (await import('../models/user.model.js')).default;
     const users = await User.find({ role, disabled: false }).exec();
+    console.log(`🔔 [NotificationDAO] createForRole: role=${role}, usersFound=${users.length}`);
 
     const notifications = users.map(user => ({
       ...notificationData,
@@ -53,7 +55,20 @@ class NotificationDAO extends BaseDAO {
     }));
 
     if (notifications.length > 0) {
-      return await this.model.insertMany(notifications);
+      try {
+        const created = await this.model.insertMany(notifications);
+        console.log(`🔔 [NotificationDAO] createForRole: created=${created.length} notifications for role=${role}`);
+        // broadcast each created notification
+        try {
+          created.forEach(c => broadcastNotification(c));
+        } catch (e) {
+          console.warn('Notification broadcast error (role):', e.message || e);
+        }
+        return created;
+      } catch (insertErr) {
+        console.error('❌ [NotificationDAO] insertMany error for role:', role, insertErr);
+        throw insertErr;
+      }
     }
     return [];
   }
@@ -92,6 +107,11 @@ class NotificationDAO extends BaseDAO {
     });
 
     console.log('✅ [NotificationDAO] Notification created:', notification._id);
+    try {
+      broadcastNotification(notification);
+    } catch (e) {
+      console.warn('Notification broadcast error (user):', e.message || e);
+    }
     return notification;
   }
 }

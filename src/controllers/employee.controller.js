@@ -55,7 +55,7 @@ class EmployeeController {
     try {
       if (req.query && req.query.hard === 'true') {
         await EmployeeService.deleteCascade(req.params.id, true);
-        res.json({ message: 'Hard deleted with cascade' });
+        return res.json({ message: 'Hard deleted with cascade' });
       }
 
       await EmployeeService.deleteCascade(req.params.id);

@@ -1,7 +1,7 @@
-import bcrypt from "bcryptjs";
 
 import dao from '../dao/user.dao.js';
-
+import UserService from '../services/user.service.js';
+import bcrypt from "bcryptjs";
 class UserController {
   async create(req, res) {
     try {
@@ -50,8 +50,8 @@ class UserController {
 
   async remove(req, res) {
     try {
-      await dao.delete(req.params.id);
-      res.json({ message: 'Deleted' });
+      await UserService.deleteCascade(req.params.id);
+      res.json({ message: 'Deleted with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -59,8 +59,8 @@ class UserController {
 
   async restore(req, res) {
     try {
-      await dao.restore(req.params.id);
-      res.json({ message: 'Restored' });
+      await UserService.restoreCascade(req.params.id);
+      res.json({ message: 'Restored with cascade' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
