@@ -39,6 +39,32 @@ class EmployeeDAO extends BaseDAO {
           disabled: false
         }).select("_id fullname email phone").exec();
   }
+
+  async findByEmail(email, session = null) {
+    if (!email) return null;
+
+    return Employee.findOne({
+      email: {
+        $regex: new RegExp(`^${this.escapeRegex(email.trim())}$`, 'i')
+      },
+      disabled: false
+    }).session(session);
+  }
+
+  async findByName(name, session = null) {
+    if (!name) return null;
+
+    return Employee.findOne({
+      fullname: {
+        $regex: new RegExp(this.escapeRegex(name.trim()), 'i')
+      },
+      disabled: false
+    }).session(session);
+  }
+
+  escapeRegex(str = '') {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
 }
 
 export default new EmployeeDAO()

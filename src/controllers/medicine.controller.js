@@ -137,12 +137,6 @@ class MedicineController {
 
       const file = req.file;
       let medicines = [];
-      const results = {
-        success: 0,
-        failed: 0,
-        skipped: 0, // các dòng bị bỏ qua (trùng thuốc)
-        errors: []
-      };
 
       // Hàm chuẩn hóa key header: bỏ dấu tiếng Việt, khoảng trắng, ký tự đặc biệt, về lowercase
       const normalizeKey = (key = "") =>
@@ -151,18 +145,6 @@ class MedicineController {
           .replace(/[\u0300-\u036f]/g, "")
           .toLowerCase()
           .replace(/[^a-z0-9]/g, "");
-
-      // Hàm chuẩn hóa tên thuốc để so sánh trùng (không phân biệt hoa/thường, dấu)
-      const normalizeName = (str = "") =>
-        String(str)
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase()
-          .trim();
-
-      // Escape regex cho tên thuốc
-      const escapeRegex = (str = "") =>
-        String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
       // Xử lý file Excel (.xlsx, .xls)
       if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
@@ -379,80 +361,16 @@ class MedicineController {
         return res.status(400).json({ error: 'Định dạng file không được hỗ trợ. Vui lòng sử dụng file Excel (.xlsx, .xls) hoặc CSV (.csv)' });
       }
 
-      // Validate và import từng thuốc
-      const seenNames = new Set(); // để phát hiện trùng trong chính file import
-      for (const medicine of medicines) {
-        try {
-          // Bỏ qua nếu đây thực chất là dòng header bị lọt vào (ví dụ: "Tên thuốc")
-          const normName = normalizeName(medicine.name);
-          if (!normName || normName === normalizeName("Tên thuốc")) {
-            continue;
-          }
-
-          if (!medicine.name || medicine.name.length < 2) {
-            throw new Error(`Tên thuốc không hợp lệ (dòng ${medicine.rowNumber})`);
-          }
-          if (!medicine.unit) {
-            throw new Error(`Đơn vị không được để trống (dòng ${medicine.rowNumber})`);
-          }
-          if (!medicine.price || medicine.price <= 0) {
-            throw new Error(`Giá phải lớn hơn 0 (dòng ${medicine.rowNumber})`);
-          }
-
-          // 1) Nếu trong file đã có tên thuốc này trước đó -> bỏ qua (tránh tạo trùng nhiều dòng trong cùng một import)
-          if (seenNames.has(normName)) {
-            results.skipped++;
-            results.errors.push({
-              row: medicine.rowNumber,
-              name: medicine.name,
-              error: `Thuốc "${medicine.name}" bị trùng trong file import, đã được bỏ qua`,
-              type: "skipped",
-            });
-            continue;
-          }
-          seenNames.add(normName);
-
-          // 2) Nếu trong DB đã có thuốc này (tên trùng, không phân biệt hoa/thường) -> bỏ qua
-          const existing = await dao.model.findOne({
-            name: { $regex: new RegExp(`^${escapeRegex(medicine.name)}$`, "i") },
-            disabled: false,
-          });
-
-          if (existing) {
-            results.skipped++;
-            results.errors.push({
-              row: medicine.rowNumber,
-              name: medicine.name,
-              error: `Thuốc "${medicine.name}" đã tồn tại trong hệ thống, bỏ qua`,
-              type: "skipped",
-            });
-            continue;
-          }
-
-          await dao.create({
-            name: medicine.name,
-            category: medicine.category,
-            unit: medicine.unit,
-            price: medicine.price,
-          });
-          results.success++;
-        } catch (err) {
-          results.failed++;
-          results.errors.push({
-            row: medicine.rowNumber,
-            name: medicine.name,
-            error: err.message,
-            type: "failed",
-          });
-        }
-      }
+      // GỌI SERVICE
+      const result = await MedicineService.importMedicines(medicines);
 
       res.json({
-        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại, ${results.skipped} bỏ qua`,
-        success: results.success,
-        failed: results.failed,
-        skipped: results.skipped,
-        errors: results.errors
+        message: `Import hoàn tất: ${result.success} thành công, ${result.failed} thất bại, ${result.skipped} bỏ qua`,
+        success: result.success,
+        failed: result.failed,
+        skipped: result.skipped,
+        errors: result.errors,
+        ...result
       });
     } catch (err) {
       console.error('Import error:', err);

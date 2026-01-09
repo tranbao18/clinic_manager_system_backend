@@ -1,5 +1,6 @@
 import Medicine from '../models/medicine.model.js';
 import BaseDAO from './base.dao.js';
+import MedicineService from '../services/medicine.service.js';
 
 class MedicineDAO extends BaseDAO {
   async injectDB(conn) {
@@ -8,6 +9,13 @@ class MedicineDAO extends BaseDAO {
 
   constructor() {
     super(Medicine);
+  }
+
+  async create(data, session = null) {
+    if (session) {
+      return this.model.create([data], { session });
+    }
+    return this.model.create(data);
   }
 
   async findAll(filter = {}) {
@@ -19,12 +27,12 @@ class MedicineDAO extends BaseDAO {
 
   async deleteMany(ids = []) {
     if (!Array.isArray(ids) || ids.length === 0) return null;
-    return await this.model.updateMany({ _id: { $in: ids } }, { disabled: true });
+    return await MedicineService.deleteManyCascade(ids);
   }
 
   async hardDeleteMany(ids = []) {
     if (!Array.isArray(ids) || ids.length === 0) return null;
-    return await this.model.deleteMany({ _id: { $in: ids } });
+    return await MedicineService.harDeleteManyCascade(ids);
   }
 }
 

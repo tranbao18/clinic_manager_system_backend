@@ -10,6 +10,11 @@ class MedicineImportDAO extends BaseDAO {
     super(MedicineImport);
   }
 
+  async create(data, session = null) {
+    return this.model.create([data], session ? { session } : {});
+  }
+
+
   async findAll(filter = {}) {
     if (filter.disabled === undefined) {
       filter.disabled = false;

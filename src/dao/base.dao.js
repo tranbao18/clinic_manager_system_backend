@@ -21,9 +21,9 @@ export default class BaseDAO {
     return await this.model.find(filter);
   }
 
-  async findById(id) {
-    return await this.model.findOne({ _id: id, disabled: false });
-  }
+  // async findById(id, session = null) {
+  //   return await this.model.findOne({ _id: id, disabled: false }).session(session);
+  // }
 
   async create(data) {
     return await this.model.create(data);
@@ -33,23 +33,27 @@ export default class BaseDAO {
     return await this.model.findByIdAndUpdate(id, data, { new: true });
   }
 
-  async delete(id) {
-    return await this.model.findByIdAndUpdate(
+  async findById(id, session = null) {
+    return this.model.findById(id).session(session);
+  }
+
+  async delete(id, session = null) {
+    return this.model.findByIdAndUpdate(
       id,
       { disabled: true },
-      { new: true }
+      { new: true, session }
     );
   }
 
-  async restore(id) {
-    return await this.model.findByIdAndUpdate(
+  async restore(id, session = null) {
+    return this.model.findByIdAndUpdate(
       id,
       { disabled: false },
-      { new: true }
+      { new: true, session }
     );
   }
 
-  async hardDelete(id) {
-    return await this.model.findByIdAndDelete(id);
+  async hardDelete(id, session = null) {
+    return this.model.findByIdAndDelete(id, { session });
   }
 }

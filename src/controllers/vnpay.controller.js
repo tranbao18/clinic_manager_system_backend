@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 import vnpay from '../utils/vnpay.js';
 import paymentDao from '../dao/payment.dao.js';
 import invoiceDao from '../dao/invoice.dao.js';
@@ -72,179 +74,111 @@ class VNPayController {
     }
 
     async returnUrl(req, res) {
+        const session = await mongoose.startSession();
+        session.startTransaction();
+
         try {
-            console.log('🔔 VNPay Return URL - Request received!');
-            console.log('📋 Request method:', req.method);
-            console.log('📋 Request URL:', req.url);
-            console.log('📋 Request query:', req.query);
-            console.log('📋 Request headers:', JSON.stringify(req.headers, null, 2));
-
-            const vnp_Params = req.query;
-            console.log('📥 VNPay Return URL - Nhận params:', JSON.stringify(vnp_Params, null, 2));
-            const result = vnpay.verifyReturnUrl(vnp_Params);
-            console.log('✅ VNPay Return URL - Verify result:', {
-                isValid: result.isValid,
-                orderId: result.orderId,
-                responseCode: result.responseCode,
-                amount: result.amount,
-                transactionStatus: result.transactionStatus
-            });
-
+            const result = vnpay.verifyReturnUrl(req.query);
             const invoice_id = result.orderId;
             const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
 
-            if (!result.isValid) {
-                return res.redirect(`${frontendUrl}/dashboard/invoices/${invoice_id}?payment=failed&message=Invalid signature`);
+            if (!result.isValid || result.responseCode !== '00' || result.transactionStatus !== '00') {
+            await session.abortTransaction();
+            session.endSession();
+            return res.redirect(`${frontendUrl}/dashboard/invoices/${invoice_id}?payment=failed`);
             }
 
-            // Kiểm tra response code
-            if (result.responseCode !== '00') {
-                return res.redirect(
-                    `${frontendUrl}/dashboard/invoices/${invoice_id}?payment=failed&message=${encodeURIComponent(result.message)}&code=${result.responseCode}`
-                );
-            }
-
-            // Kiểm tra transaction status
-            if (result.transactionStatus !== '00') {
-                return res.redirect(
-                    `${frontendUrl}/dashboard/invoices/${invoice_id}?payment=failed&message=Giao dịch không thành công`
-                );
-            }
-
-            // Kiểm tra xem đã tạo payment chưa (tránh duplicate)
-            const existingPayment = await Payment.findOne({
-                invoice_id: invoice_id,
-                method: 'VNPay',
-                disabled: false,
-                // Có thể thêm transactionId để check duplicate chính xác hơn
-            });
+            const existingPayment = await Payment.findOne(
+            { invoice_id, method: 'VNPay', disabled: false },
+            null,
+            { session }
+            );
 
             if (!existingPayment) {
-                console.log('💳 Tạo payment record cho invoice:', invoice_id, 'amount:', result.amount);
-                // Tạo payment record
-                const invoice = await invoiceDao.findById(invoice_id);
-                if (invoice) {
-                    // Tính tổng payment hiện tại
-                    const existingPayments = await Payment.find({
-                        invoice_id: invoice_id,
-                        disabled: false
-                    });
-                    const totalPaid = existingPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-                    const remaining = invoice.total_amount - totalPaid;
+            const invoice = await invoiceDao.findById(invoice_id, session);
+            if (!invoice) throw new Error('Invoice not found');
 
-                    console.log('💰 Payment summary:', {
-                        invoiceTotal: invoice.total_amount,
-                        totalPaid,
-                        remaining,
-                        paymentAmount: result.amount
-                    });
+            const payments = await Payment.find(
+                { invoice_id, disabled: false },
+                null,
+                { session }
+            );
+            const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+            const remaining = invoice.total_amount - totalPaid;
 
-                    // Chỉ tạo payment nếu amount hợp lệ
-                    if (result.amount <= remaining) {
-                        const paymentData = {
-                            invoice_id: invoice_id,
-                            method: 'VNPay',
-                            amount: result.amount,
-                            date: new Date(),
-                        };
-
-                        const createdPayment = await paymentDao.create(paymentData);
-                        console.log('✅ Payment created:', createdPayment._id);
-
-                        // Cập nhật invoice status
-                        const newTotalPaid = totalPaid + result.amount;
-                        let newStatus = 'Unpaid';
-                        if (newTotalPaid >= invoice.total_amount) {
-                            newStatus = 'Paid';
-                        } else if (newTotalPaid > 0) {
-                            newStatus = 'Partial';
-                        }
-                        await invoiceDao.update(invoice_id, { status: newStatus });
-                        console.log('✅ Invoice status updated to:', newStatus);
-                    } else {
-                        console.warn('⚠️ Payment amount exceeds remaining:', result.amount, '>', remaining);
-                    }
-                } else {
-                    console.error('❌ Invoice not found:', invoice_id);
-                }
-            } else {
-                console.log('ℹ️ Payment already exists, skipping creation');
+            if (result.amount > remaining) {
+                throw new Error('Payment amount exceeds remaining');
             }
 
-            // Redirect về frontend với success
-            res.redirect(
-                `${frontendUrl}/dashboard/invoices/${invoice_id}?payment=success`
-            );
+            await paymentDao.create({
+                invoice_id,
+                method: 'VNPay',
+                amount: result.amount,
+                date: new Date()
+            }, session);
+
+            const newTotal = totalPaid + result.amount;
+            const newStatus =
+                newTotal >= invoice.total_amount ? 'Paid' :
+                newTotal > 0 ? 'Partial' : 'Unpaid';
+
+            await invoiceDao.update(invoice_id, { status: newStatus }, session);
+            }
+
+            await session.commitTransaction();
+            session.endSession();
+
+            return res.redirect(`${frontendUrl}/dashboard/invoices/${invoice_id}?payment=success`);
         } catch (err) {
+            await session.abortTransaction();
+            session.endSession();
             console.error('VNPay returnUrl error:', err);
-            const invoice_id = req.query.vnp_TxnRef || 'unknown';
-            res.redirect(
-                `${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/invoices/${invoice_id}?payment=failed&message=${encodeURIComponent(err.message)}`
+            return res.redirect(
+            `${process.env.FRONTEND_URL}/dashboard/invoices/${req.query.vnp_TxnRef}?payment=failed`
             );
         }
     }
 
     async ipnUrl(req, res) {
-        try {
-            const vnp_Params = req.query;
-            const result = vnpay.verifyReturnUrl(vnp_Params);
+        const session = await mongoose.startSession();
+        session.startTransaction();
 
+        try {
+            const result = vnpay.verifyReturnUrl(req.query);
             if (!result.isValid) {
-                return res.status(400).json({ RspCode: '97', Message: 'Invalid signature' });
+            await session.abortTransaction();
+            return res.status(400).json({ RspCode: '97', Message: 'Invalid signature' });
             }
 
             const invoice_id = result.orderId;
+            const invoice = await invoiceDao.findById(invoice_id, session);
+            if (!invoice) throw new Error('Invoice not found');
 
-            // Kiểm tra invoice
-            const invoice = await invoiceDao.findById(invoice_id);
-            if (!invoice) {
-                return res.status(400).json({ RspCode: '01', Message: 'Order not found' });
-            }
-
-            // Kiểm tra amount
-            if (result.amount !== invoice.total_amount) {
-                return res.status(400).json({ RspCode: '04', Message: 'Invalid amount' });
-            }
-
-            // Kiểm tra transaction status
             if (result.transactionStatus === '00' && result.responseCode === '00') {
-                // Kiểm tra xem đã tạo payment chưa
-                const existingPayment = await Payment.findOne({
-                    invoice_id: invoice_id,
-                    method: 'VNPay',
-                    disabled: false,
-                });
+            const existingPayment = await Payment.findOne(
+                { invoice_id, method: 'VNPay', disabled: false },
+                null,
+                { session }
+            );
 
-                if (!existingPayment) {
-                    // Tạo payment
-                    await paymentDao.create({
-                        invoice_id: invoice_id,
-                        method: 'VNPay',
-                        amount: result.amount,
-                        date: new Date(),
-                    });
+            if (!existingPayment) {
+                await paymentDao.create({
+                invoice_id,
+                method: 'VNPay',
+                amount: result.amount,
+                date: new Date()
+                }, session);
 
-                    // Cập nhật invoice status
-                    const existingPayments = await Payment.find({
-                        invoice_id: invoice_id,
-                        disabled: false
-                    });
-                    const totalPaid = existingPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-
-                    let newStatus = 'Unpaid';
-                    if (totalPaid >= invoice.total_amount) {
-                        newStatus = 'Paid';
-                    } else if (totalPaid > 0) {
-                        newStatus = 'Partial';
-                    }
-                    await invoiceDao.update(invoice_id, { status: newStatus });
-                }
-
-                return res.status(200).json({ RspCode: '00', Message: 'Success' });
-            } else {
-                return res.status(200).json({ RspCode: '99', Message: 'Transaction failed' });
+                await invoiceDao.update(invoice_id, { status: 'Paid' }, session);
             }
+            }
+
+            await session.commitTransaction();
+            session.endSession();
+            return res.status(200).json({ RspCode: '00', Message: 'Success' });
         } catch (err) {
+            await session.abortTransaction();
+            session.endSession();
             console.error('VNPay ipnUrl error:', err);
             return res.status(500).json({ RspCode: '99', Message: err.message });
         }

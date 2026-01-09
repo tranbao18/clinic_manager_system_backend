@@ -3,8 +3,8 @@ import { parse } from 'csv-parse/sync';
 
 import dao from '../dao/medicineImport.dao.js';
 import Medicine from '../models/medicine.model.js';
-import MedicineImport from '../models/medicineImport.model.js';
 import Employee from '../models/employee.model.js';
+import MedicineImportService from '../services/medicineImport.service.js';
 
 class MedicineImportController {
   async create(req, res) {
@@ -75,12 +75,6 @@ class MedicineImportController {
 
       const file = req.file;
       let imports = [];
-      const results = {
-        success: 0,
-        failed: 0,
-        skipped: 0, // các dòng bị bỏ qua (trùng tên thuốc + nhà cung cấp)
-        errors: []
-      };
 
       // Hàm parse date từ nhiều format
       const parseDate = (dateStr) => {
@@ -524,157 +518,17 @@ class MedicineImportController {
         return res.status(400).json({ error: 'Định dạng file không được hỗ trợ. Vui lòng sử dụng file Excel (.xlsx, .xls) hoặc CSV (.csv)' });
       }
 
-      // Kiểm tra trùng trong file import (tên thuốc + nhà cung cấp)
-      const seenInFile = new Set();
-      const normalizeForComparison = (name, supplier) =>
-        `${normalizeName(name)}|${normalizeName(supplier)}`;
-
-      // Validate và import từng bản ghi
-      for (const importData of imports) {
-        try {
-          // Validate
-          if (!importData.medicineName) {
-            throw new Error(`Tên thuốc không được để trống (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.supplier) {
-            throw new Error(`Nhà cung cấp không được để trống (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.batchcode) {
-            throw new Error(`Mã lô không được để trống (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.quantity || importData.quantity <= 0) {
-            throw new Error(`Số lượng phải lớn hơn 0 (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.unit_price || importData.unit_price <= 0) {
-            throw new Error(`Giá nhập phải lớn hơn 0 (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.expiry_date) {
-            throw new Error(`Hạn sử dụng không được để trống (dòng ${importData.rowNumber})`);
-          }
-          if (!importData.import_date) {
-            throw new Error(`Ngày nhập không được để trống (dòng ${importData.rowNumber})`);
-          }
-
-          // Kiểm tra trùng trong file import (tên thuốc + nhà cung cấp)
-          const fileKey = normalizeForComparison(importData.medicineName, importData.supplier);
-          if (seenInFile.has(fileKey)) {
-            results.skipped++;
-            results.errors.push({
-              row: importData.rowNumber,
-              medicine: importData.medicineName,
-              error: `Trùng với dòng khác trong file: thuốc "${importData.medicineName}" + nhà cung cấp "${importData.supplier}"`,
-              type: 'skipped'
-            });
-            continue;
-          }
-          seenInFile.add(fileKey);
-
-          // Tìm medicine theo tên - không phân biệt hoa/thường
-          let medicine = await Medicine.findOne({
-            name: { $regex: new RegExp(`^${importData.medicineName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
-            disabled: false
-          });
-
-          // Nếu không tìm thấy, tự động tạo medicine mới
-          if (!medicine) {
-            // Kiểm tra các trường bắt buộc để tạo medicine
-            if (!importData.unit) {
-              throw new Error(`Không tìm thấy thuốc "${importData.medicineName}" và không có thông tin đơn vị để tạo mới (dòng ${importData.rowNumber}). Vui lòng thêm cột "Đơn vị" vào file.`);
-            }
-
-            if (!importData.price || importData.price <= 0) {
-              throw new Error(`Không tìm thấy thuốc "${importData.medicineName}" và không có giá bán hợp lệ để tạo mới (dòng ${importData.rowNumber}). Vui lòng thêm cột "Giá bán" vào file.`);
-            }
-
-            // Tạo medicine mới
-            const medicineData = {
-              name: importData.medicineName,
-              category: importData.category || [],
-              unit: importData.unit,
-              price: importData.price,
-              disabled: false
-            };
-
-            medicine = await Medicine.create(medicineData);
-            console.log(`✅ Đã tự động tạo thuốc mới: ${importData.medicineName} (ID: ${medicine._id})`);
-          }
-
-          // Tìm employee theo tên (nếu có)
-          let importedBy = null;
-          if (importData.importerName) {
-            const employee = await Employee.findOne({ fullname: importData.importerName });
-            if (!employee) {
-              throw new Error(`Không tìm thấy người nhập: ${importData.importerName} (dòng ${importData.rowNumber})`);
-            }
-            importedBy = employee._id;
-          } else {
-            // Nếu không có người nhập, lấy từ request (nếu có)
-            importedBy = req.user?.employee_id || null;
-            if (!importedBy) {
-              throw new Error(`Người nhập không được để trống (dòng ${importData.rowNumber})`);
-            }
-          }
-
-          // Parse dates với nhiều format
-          const expiryDate = parseDate(importData.expiry_date);
-          const importDate = parseDate(importData.import_date);
-
-          if (!expiryDate || isNaN(expiryDate.getTime())) {
-            throw new Error(`Hạn sử dụng không hợp lệ: ${importData.expiry_date} (dòng ${importData.rowNumber}). Định dạng hỗ trợ: d/m/Y hoặc YYYY-MM-DD`);
-          }
-          if (!importDate || isNaN(importDate.getTime())) {
-            throw new Error(`Ngày nhập không hợp lệ: ${importData.import_date} (dòng ${importData.rowNumber}). Định dạng hỗ trợ: d/m/Y hoặc YYYY-MM-DD`);
-          }
-
-          // Kiểm tra trùng trong DB (tên thuốc + nhà cung cấp)
-          const existingImport = await MedicineImport.findOne({
-            medicine_id: medicine._id,
-            supplier: { $regex: new RegExp(`^${importData.supplier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
-            disabled: false
-          });
-
-          if (existingImport) {
-            results.skipped++;
-            results.errors.push({
-              row: importData.rowNumber,
-              medicine: importData.medicineName,
-              error: `Đã tồn tại trong hệ thống: thuốc "${importData.medicineName}" + nhà cung cấp "${importData.supplier}"`,
-              type: 'skipped'
-            });
-            continue;
-          }
-
-          // Tạo nhập thuốc (nếu trùng tên thuốc nhưng khác nhà cung cấp → vẫn tạo item mới)
-          await dao.create({
-            medicine_id: medicine._id,
-            supplier: importData.supplier,
-            batchcode: importData.batchcode,
-            quantity: importData.quantity,
-            remaining: importData.quantity,
-            unit_price: importData.unit_price,
-            expiry_date: expiryDate,
-            import_date: importDate,
-            imported_by: importedBy
-          });
-          results.success++;
-        } catch (err) {
-          // Các lỗi thực sự (không phải duplicate) được tính là "failed"
-          results.failed++;
-          results.errors.push({
-            row: importData.rowNumber,
-            medicine: importData.medicineName,
-            error: err.message,
-            type: 'failed'
-          });
-        }
-      }
+      const result = await MedicineImportService.importWithTransaction({
+        imports,
+        user: req.user
+      });
 
       res.json({
-        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại, ${results.skipped} bỏ qua`,
-        success: results.success,
-        failed: results.failed,
-        skipped: results.skipped,
-        errors: results.errors
+        message: `Import hoàn tất: ${result.success} thành công, ${result.failed} thất bại, ${result.skipped} bỏ qua`,
+        success: result.success,
+        failed: result.failed,
+        skipped: result.skipped,
+        errors: result.errors
       });
     } catch (err) {
       console.error('Import error:', err);
@@ -697,9 +551,7 @@ class MedicineImportController {
 
       const file = req.file;
       const parsedRows = [];
-      const errors = [];
 
-      // helper functions (copied from import)
       const parseDate = (dateStr) => {
         if (!dateStr) return null;
         const str = String(dateStr).trim();
@@ -746,7 +598,6 @@ class MedicineImportController {
           return res.status(400).json({ error: 'File không chứa dữ liệu hợp lệ' });
         }
 
-        // detect header similar to import
         let headerRowIndex = -1;
         let fallbackHeaderIndex = -1;
         let colIndex = {
@@ -806,16 +657,11 @@ class MedicineImportController {
             continue;
           }
 
-          // require at least one expected header token to consider this row a header
           const matchCount = normKeysInRow.reduce((c, k) => c + (expectedHeaderTokens.some(t => k.includes(t)) ? 1 : 0), 0);
           if (matchCount === 0) {
             continue;
           }
 
-          // Heuristic: prefer rows where the following row contains actual data values.
-          // If current row has >=2 header tokens, accept it immediately.
-          // Otherwise, if the next row looks like header tokens (e.g. title + header split), skip.
-          // If the next row looks like data (has non-empty cells that are not header tokens), accept current as header.
           const nextRow = rows[i + 1];
           const nextNextRow = rows[i + 2];
           const countNonEmpty = (r) =>
@@ -1083,7 +929,6 @@ class MedicineImportController {
             }
           }
 
-          // Fill defaults for missing fields
           const supplier = importData.supplier && String(importData.supplier).trim() ? String(importData.supplier).trim() : "Bulk update";
           const batchcode = importData.batchcode && String(importData.batchcode).trim() ? String(importData.batchcode).trim() : `BULK-${Date.now()}-${rowNum}`;
           const unit_price = importData.unit_price !== undefined && importData.unit_price !== null ? Number(importData.unit_price) || 0 : 0;
@@ -1091,7 +936,6 @@ class MedicineImportController {
           const importDate = parseDate(importData.import_date) || new Date();
           const importedBy = (importData.importerName ? (await Employee.findOne({ fullname: importData.importerName })) : null)?._id || req.user?.employee_id || null;
 
-          // Create import record unconditionally (this will increase stock)
           await dao.create({
             medicine_id: medicine._id,
             supplier,

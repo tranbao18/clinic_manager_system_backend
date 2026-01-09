@@ -54,6 +54,21 @@ class PayrollDAO extends BaseDAO {
     super(Payroll);
   }
 
+  async findByEmployeeAndMonth(employeeId, month, year, session) {
+    return this.model.findOne({
+      employee_id: employeeId,
+      paydate: {
+        $gte: new Date(year, month - 1, 1),
+        $lte: new Date(year, month, 0),
+      },
+      disabled: false
+    }).session(session);
+  }
+
+  async create(data, session = null) {
+    return this.model.create([data], { session });
+  }
+
   async findAll(filter = {}) {
     if (filter.disabled === undefined) {
       filter.disabled = false;

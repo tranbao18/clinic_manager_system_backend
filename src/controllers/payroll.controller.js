@@ -2,8 +2,7 @@ import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
 import dao from '../dao/payroll.dao.js';
-import Payroll from '../models/payroll.model.js';
-import Employee from '../models/employee.model.js';
+import PayrollImportService from '../services/payroll.service.js';
 
 class PayrollController {
   async create(req, res) {
@@ -175,15 +174,7 @@ class PayrollController {
 
       const file = req.file;
       let payrolls = [];
-      const results = {
-        success: 0,
-        failed: 0,
-        skipped: 0, // các dòng bị bỏ qua (đã có bảng lương trong tháng đó)
-        errors: []  // vẫn giữ để frontend hiển thị chi tiết (kể cả skipped/failed)
-      };
 
-      const escapeRegex = (str = "") =>
-        String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const normalizeKey = (key = "") =>
         String(key)
           .normalize("NFD")
@@ -494,96 +485,14 @@ class PayrollController {
         return res.status(400).json({ error: 'File không chứa dữ liệu hợp lệ' });
       }
 
-      // Validate và import từng payroll
-      for (const payroll of payrolls) {
-        try {
-          // Tìm employee theo email (ưu tiên) hoặc tên - không phân biệt hoa/thường, trim khoảng trắng
-          let employee = null;
-          if (payroll.employeeEmail) {
-            const email = String(payroll.employeeEmail).trim();
-            employee = await Employee.findOne({
-              email: {
-                $regex: new RegExp(`^${escapeRegex(email)}$`, "i"),
-              },
-              disabled: false
-            });
-          }
-
-          if (!employee && payroll.employeeName) {
-            const name = String(payroll.employeeName).trim();
-            employee = await Employee.findOne({
-              fullname: { $regex: new RegExp(escapeRegex(name), 'i') },
-              disabled: false
-            });
-          }
-
-          if (!employee) {
-            throw new Error(`Không tìm thấy nhân viên: ${payroll.employeeName || payroll.employeeEmail} (dòng ${payroll.rowNumber})`);
-          }
-
-          if (!payroll.basic_salary || payroll.basic_salary <= 0) {
-            throw new Error(`Lương cơ bản phải lớn hơn 0 (dòng ${payroll.rowNumber})`);
-          }
-
-          if (payroll.net_salary < 0) {
-            throw new Error(`Lương thực nhận không được âm (dòng ${payroll.rowNumber})`);
-          }
-
-          // Kiểm tra xem đã có payroll cho nhân viên này trong tháng này chưa
-          const paydate = new Date(payroll.paydate);
-          const month = paydate.getMonth() + 1;
-          const year = paydate.getFullYear();
-
-          const existingPayroll = await Payroll.findOne({
-            employee_id: employee._id,
-            paydate: {
-              $gte: new Date(year, month - 1, 1),
-              $lte: new Date(year, month, 0),
-            },
-            disabled: false
-          });
-
-          // Nếu đã có bảng lương tháng đó -> tính là "skipped" chứ không phải "failed"
-          if (existingPayroll) {
-            results.skipped++;
-            results.errors.push({
-              row: payroll.rowNumber,
-              name: payroll.employeeName || payroll.employeeEmail || 'N/A',
-              error: `Đã có bảng lương cho nhân viên ${employee.fullname} trong tháng ${month}/${year}`,
-              type: 'skipped'
-            });
-            continue; // bỏ qua, không tạo mới, không tính failed
-          }
-
-          // Tạo payroll mới
-          await dao.create({
-            employee_id: employee._id,
-            basic_salary: payroll.basic_salary,
-            bonus: payroll.bonus || 0,
-            deductions: payroll.deductions || 0,
-            net_salary: payroll.net_salary,
-            paydate: payroll.paydate,
-          });
-
-          results.success++;
-        } catch (err) {
-          // Các lỗi thực sự (không phải duplicate) được tính là "failed"
-          results.failed++;
-          results.errors.push({
-            row: payroll.rowNumber,
-            name: payroll.employeeName || payroll.employeeEmail || 'N/A',
-            error: err.message,
-            type: 'failed'
-          });
-        }
-      }
+      const result = await PayrollImportService.importPayrolls(payrolls);
 
       res.json({
-        message: `Import hoàn tất: ${results.success} thành công, ${results.failed} thất bại, ${results.skipped} bỏ qua`,
-        success: results.success,
-        failed: results.failed,
-        skipped: results.skipped,
-        errors: results.errors
+        message: `Import hoàn tất: ${result.success} thành công, ${result.failed} thất bại, ${result.skipped} bỏ qua`,
+        success: result.success,
+        failed: result.failed,
+        skipped: result.skipped,
+        errors: result.errors
       });
     } catch (err) {
       console.error('Import error:', err);

@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 
 import UserDAO from '../dao/user.dao.js';
 import EmployeeDAO from '../dao/employee.dao.js';
@@ -6,28 +7,38 @@ import PatientDAO from '../dao/patient.dao.js';
 
 class AuthController {
   async register(req, res) {
+    const session = await mongoose.startSession();
+
     try {
       const { role, employee } = req.body;
 
-      // Tạo nhân viên trước khi tạo tài khoản cho NV
-      const createdEmployee = await EmployeeDAO.createEmployee(employee);
-      // Tạo tài khoản cho NV
-      const createdUser = await UserDAO.register(role, createdEmployee);
+      session.startTransaction();
 
-      return res.status(201).json({ user: createdUser, employee: createdEmployee });
+      // Tạo nhân viên
+      const createdEmployee = await EmployeeDAO.createEmployee(employee, session);
+      // Tạo tài khoản
+      const createdUser = await UserDAO.register(role, createdEmployee, session);
+
+      await session.commitTransaction();
+
+      return res.status(201).json({
+        user: createdUser,
+        employee: createdEmployee
+      });
     } catch (err) {
+      await session.abortTransaction();
       console.error('AuthController.register error:', err);
-
-      // Xử lý lỗi duplicate email từ employee creation
       if (err.message && err.message.includes('đã được sử dụng')) {
         return res.status(400).json({ error: err.message });
       }
-
       return res.status(500).json({ error: err.message });
+    } finally {
+      session.endSession();
     }
   };
 
   async login(req, res) {
+
     try {
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ message: 'Cần nhập đủ Username và Password' });
@@ -80,6 +91,7 @@ class AuthController {
   };
 
   async getEmployee(req, res) {
+
     try {
       const employeeObj = await EmployeeDAO.findById(req.params.id);
       if (!employeeObj) return res.status(404).json({ message: 'Not found' });
@@ -95,6 +107,7 @@ class AuthController {
   };
 
   async getAccount(req, res) {
+
     try {
       const userObj = await UserDAO.findById(req.params.id);
       if (!userObj) return res.status(404).json({ message: 'Not found' });
@@ -111,6 +124,8 @@ class AuthController {
 
   // Kế thừa
   async updateAccount(req, res) {
+    const session = await mongoose.startSession();
+
     try {
       const requester = req.user || {};
       const requesterId = requester.sub || requester.userId || requester._id;
@@ -119,8 +134,13 @@ class AuthController {
         return res.status(403).json({ message: 'Không có quyền cập nhật tài khoản này' });
       }
 
-      const userObj = await UserDAO.findById(req.params.id);
-      if (!userObj) return res.status(404).json({ message: 'User not found' });
+      session.startTransaction();
+
+      const userObj = await UserDAO.findById(req.params.id, session);
+      if (!userObj) {
+        await session.abortTransaction();
+        return res.status(404).json({ message: 'User not found' });
+      }
 
       const allowedEmployeeFields = ['fullname', 'dob', 'phone', 'address', 'email'];
       const employeeUpdate = {};
@@ -130,16 +150,29 @@ class AuthController {
 
       let updatedEmployee = null;
       if (userObj.employee_id && Object.keys(employeeUpdate).length > 0) {
-        updatedEmployee = await EmployeeDAO.update(userObj.employee_id, employeeUpdate);
+        updatedEmployee = await EmployeeDAO.update(
+          userObj.employee_id,
+          employeeUpdate,
+          session
+        );
       }
 
+      await session.commitTransaction();
+
       const freshUser = await UserDAO.findById(req.params.id);
-      const freshEmployee = updatedEmployee || (userObj.employee_id ? await EmployeeDAO.findById(userObj.employee_id) : null);
+      const freshEmployee =
+        updatedEmployee ||
+        (userObj.employee_id ? await EmployeeDAO.findById(userObj.employee_id) : null);
 
       return res.status(200).json({ user: freshUser, employee: freshEmployee });
+
     } catch (err) {
+      await session.abortTransaction();
       console.error('updateAccount error:', err);
       return res.status(500).json({ error: err.message });
+
+    } finally {
+      session.endSession();
     }
   };
   //
@@ -154,24 +187,37 @@ class AuthController {
   };
 
   async registerPatient(req, res) {
+    const session = await mongoose.startSession();
+
     try {
       const { username, password, patient } = req.body;
 
-      // Tạo patient
-      const createdPatient = await PatientDAO.create(patient);
+      session.startTransaction();
 
-      // Tạo user role Patient
+      // Tạo patient
+      const createdPatient = await PatientDAO.create(patient, session);
+
       const hashedPassword = await bcrypt.hash(password, 10);
       const user = await UserDAO.create({
         username,
         password_hash: hashedPassword,
         role: 'Patient',
         patient_id: createdPatient._id
+      }, session);
+
+      await session.commitTransaction();
+
+      return res.status(201).json({
+        user,
+        patient: createdPatient
       });
 
-      res.status(201).json({ user, patient: createdPatient });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      await session.abortTransaction();
+      return res.status(500).json({ error: err.message });
+
+    } finally {
+      session.endSession();
     }
   };
 

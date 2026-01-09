@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 import EmployeeDAO from '../dao/employee.dao.js';
 import UserDAO from '../dao/user.dao.js';
 import AppointmentDAO from '../dao/appointment.dao.js';
@@ -6,58 +8,114 @@ import MedicalRecordDAO from '../dao/medicalRecord.dao.js';
 
 class EmployeeService {
   async deleteCascade(employeeId, hard = false) {
-    if (hard) {
-        await AppointmentDAO.model.deleteMany({ doctor_id: employeeId });
-        await UserDAO.model.deleteMany({ employee_id: employeeId });
-        // await PayrollDAO.model.deleteMany({ employee_id: employeeId });
-        await MedicalRecordDAO.model.deleteMany({ doctor_id: employeeId });
-        return EmployeeDAO.hardDelete(employeeId);
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      if (hard) {
+        await AppointmentDAO.model.deleteMany(
+          { doctor_id: employeeId },
+          { session }
+        );
+
+        await UserDAO.model.deleteMany(
+          { employee_id: employeeId },
+          { session }
+        );
+
+        // Nếu sau này bật payroll hard delete thì vẫn an toàn
+        await PayrollDAO.model.deleteMany(
+          { employee_id: employeeId },
+          { session }
+        );
+
+        await MedicalRecordDAO.model.deleteMany(
+          { doctor_id: employeeId },
+          { session }
+        );
+
+        const result = await EmployeeDAO.hardDelete(employeeId, session);
+
+        await session.commitTransaction();
+        return result;
+      }
+
+      // ===== SOFT DELETE =====
+      await AppointmentDAO.model.updateMany(
+        { doctor_id: employeeId, disabled: false },
+        { disabled: true },
+        { session }
+      );
+
+      await UserDAO.model.updateMany(
+        { employee_id: employeeId, disabled: false },
+        { disabled: true },
+        { session }
+      );
+
+      await PayrollDAO.model.updateMany(
+        { employee_id: employeeId, disabled: false },
+        { disabled: true },
+        { session }
+      );
+
+      await MedicalRecordDAO.model.updateMany(
+        { doctor_id: employeeId, disabled: false },
+        { disabled: true },
+        { session }
+      );
+
+      const result = await EmployeeDAO.delete(employeeId, session);
+
+      await session.commitTransaction();
+      return result;
+    } catch (err) {
+      await session.abortTransaction();
+      throw err;
+    } finally {
+      session.endSession();
     }
-    await AppointmentDAO.model.updateMany(
-      { doctor_id: employeeId, disabled: false },
-      { disabled: true }
-    );
-
-    await UserDAO.model.updateMany(
-      { employee_id: employeeId, disabled: false },
-      { disabled: true }
-    );
-
-    await PayrollDAO.model.updateMany(
-      { employee_id: employeeId, disabled: false },
-      { disabled: true }
-    );
-
-    await MedicalRecordDAO.model.updateMany(
-      { doctor_id: employeeId, disabled: false },
-      { disabled: true }
-    );
-
-    return EmployeeDAO.delete(employeeId);
   }
 
   async restoreCascade(employeeId) {
-    await AppointmentDAO.model.updateMany(
-      { doctor_id: employeeId, disabled: true },
-      { disabled: false }
-    );
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-    await UserDAO.model.updateMany(
-      { employee_id: employeeId, disabled: true },
-      { disabled: false }
-    );
+    try {
+      await AppointmentDAO.model.updateMany(
+        { doctor_id: employeeId, disabled: true },
+        { disabled: false },
+        { session }
+      );
 
-    await PayrollDAO.model.updateMany(
-      { employee_id: employeeId, disabled: true },
-      { disabled: false }
-    );
+      await UserDAO.model.updateMany(
+        { employee_id: employeeId, disabled: true },
+        { disabled: false },
+        { session }
+      );
 
-    await MedicalRecordDAO.model.updateMany(
-      { doctor_id: employeeId, disabled: true },
-      { disabled: false }
-    );
+      await PayrollDAO.model.updateMany(
+        { employee_id: employeeId, disabled: true },
+        { disabled: false },
+        { session }
+      );
 
-    return EmployeeDAO.restore(employeeId);
+      await MedicalRecordDAO.model.updateMany(
+        { doctor_id: employeeId, disabled: true },
+        { disabled: false },
+        { session }
+      );
+
+      const result = await EmployeeDAO.restore(employeeId, session);
+
+      await session.commitTransaction();
+      return result;
+    } catch (err) {
+      await session.abortTransaction();
+      throw err;
+    } finally {
+      session.endSession();
+    }
   }
 }
 
