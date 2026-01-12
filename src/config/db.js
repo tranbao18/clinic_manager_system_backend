@@ -13,7 +13,7 @@ import PayrollDAO from '../dao/payroll.dao.js';
 import PurchasetransactionDAO from '../dao/purchaseTransaction.dao.js';
 import UserDAO from '../dao/user.dao.js';
 
-export default async function connectDB(){
+export default async function connectDB() {
   try {
     await mongoose.connect(process.env.MONGO_URI, {
       dbName: process.env.MONGO_DB_NAME,

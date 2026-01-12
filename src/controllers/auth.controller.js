@@ -237,6 +237,20 @@ class AuthController {
       return res.status(500).json({ error: err.message });
     }
   };
+
+  async validateToken(req, res) {
+    try {
+      // Token is already validated by auth middleware
+      // If we reach here, token is valid
+      return res.status(200).json({
+        valid: true,
+        user: req.user
+      });
+    } catch (err) {
+      console.error('AuthController.validateToken error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  };
 }
 
 export default new AuthController();

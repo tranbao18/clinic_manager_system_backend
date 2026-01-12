@@ -12,6 +12,7 @@ router.post('/login-patient', authCtrl.loginPatient);
 
 router.post('/logout', auth(process.env.ALLROLE), authCtrl.logout);
 router.post('/forgot-password', authCtrl.forgotPassword);
+router.get('/validate', auth(process.env.ALLROLE), authCtrl.validateToken);
 
 router.get('/account/:id', auth(process.env.ALLROLE), authCtrl.getAccount);
 router.get('/employee/:id', auth("Admin"), authCtrl.getEmployee);
