@@ -1,10 +1,10 @@
 import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
-import dao from '../dao/medicineImport.dao.js';
+import dao from '../dao/medicine-import.dao.js';
 import Medicine from '../models/medicine.model.js';
 import Employee from '../models/employee.model.js';
-import MedicineImportService from '../services/medicineImport.service.js';
+import MedicineImportService from '../services/medicine-import.service.js';
 
 class MedicineImportController {
   async create(req, res) {

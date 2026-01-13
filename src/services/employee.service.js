@@ -4,7 +4,7 @@ import EmployeeDAO from '../dao/employee.dao.js';
 import UserDAO from '../dao/user.dao.js';
 import AppointmentDAO from '../dao/appointment.dao.js';
 import PayrollDAO from '../dao/payroll.dao.js';
-import MedicalRecordDAO from '../dao/medicalRecord.dao.js';
+import MedicalRecordDAO from '../dao/medical-record.dao.js';
 
 class EmployeeService {
   async deleteCascade(employeeId, hard = false) {

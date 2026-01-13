@@ -1,4 +1,4 @@
-import MedicineImport from '../models/medicineImport.model.js';
+import MedicineImport from '../models/medicine-import.model.js';
 import BaseDAO from './base.dao.js';
 
 class MedicineImportDAO extends BaseDAO {

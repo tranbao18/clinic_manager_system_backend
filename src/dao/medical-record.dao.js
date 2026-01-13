@@ -1,4 +1,4 @@
-import MedicalRecord from '../models/medicalRecord.model.js';
+import MedicalRecord from '../models/medical-record.model.js';
 import BaseDAO from './base.dao.js';
 
 class MedicalRecordDAO extends BaseDAO {

@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
 
 import User from "../models/user.model.js";
-import TokenBlacklist from "../models/tokenBlacklist.model.js";
+import TokenBlacklist from "../models/token-blacklist.model.js";
 import BaseDAO from './base.dao.js';
 
 let usersModel = null;

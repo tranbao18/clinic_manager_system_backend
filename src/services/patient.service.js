@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 import PatientDAO from '../dao/patient.dao.js';
 import AppointmentDAO from '../dao/appointment.dao.js';
-import MedicalRecordDAO from '../dao/medicalRecord.dao.js';
+import MedicalRecordDAO from '../dao/medical-record.dao.js';
 import UserDAO from '../dao/user.dao.js';
 import InvoiceDAO from '../dao/invoice.dao.js';
 

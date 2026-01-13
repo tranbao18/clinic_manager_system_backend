@@ -4,13 +4,13 @@ import AppointmentDAO from '../dao/appointment.dao.js';
 import BaseDAO from '../dao/base.dao.js';
 import EmployeeDAO from '../dao/employee.dao.js';
 import InvoiceDAO from '../dao/invoice.dao.js';
-import MedicalrecordDAO from '../dao/medicalRecord.dao.js';
+import MedicalrecordDAO from '../dao/medical-record.dao.js';
 import MedicineDAO from '../dao/medicine.dao.js';
-import MedicineimportDAO from '../dao/medicineImport.dao.js';
+import MedicineimportDAO from '../dao/medicine-import.dao.js';
 import PatientDAO from '../dao/patient.dao.js';
 import PaymentDAO from '../dao/payment.dao.js';
 import PayrollDAO from '../dao/payroll.dao.js';
-import PurchasetransactionDAO from '../dao/purchaseTransaction.dao.js';
+import PurchasetransactionDAO from '../dao/purchase-transaction.dao.js';
 import UserDAO from '../dao/user.dao.js';
 
 export default async function connectDB() {

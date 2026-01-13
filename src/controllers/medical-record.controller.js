@@ -1,4 +1,4 @@
-import dao from '../dao/medicalRecord.dao.js';
+import dao from '../dao/medical-record.dao.js';
 
 class MedicalRecordController {
   async create(req, res) {

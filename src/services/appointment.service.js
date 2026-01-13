@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 import AppointmentDAO from '../dao/appointment.dao.js';
-import MedicalRecordDAO from '../dao/medicalRecord.dao.js';
+import MedicalRecordDAO from '../dao/medical-record.dao.js';
 import InvoiceDAO from '../dao/invoice.dao.js';
 
 class AppointmentService {

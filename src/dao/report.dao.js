@@ -1,7 +1,7 @@
 import Invoice from '../models/invoice.model.js';
 import Payment from '../models/payment.model.js';
-import MedicineImport from '../models/medicineImport.model.js';
-import PurchaseTransaction from '../models/purchaseTransaction.model.js';
+import MedicineImport from '../models/medicine-import.model.js';
+import PurchaseTransaction from '../models/purchase-transaction.model.js';
 import Payroll from '../models/payroll.model.js';
 
 class ReportDAO {

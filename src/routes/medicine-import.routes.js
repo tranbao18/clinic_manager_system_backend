@@ -2,10 +2,10 @@ import express from 'express';
 import multer from 'multer';
 const router = express.Router();
 
-import ctrl from '../controllers/medicineImport.controller.js';
+import ctrl from '../controllers/medicine-import.controller.js';
 import auth from '../../middleware/auth.middleware.js';
 import validate from '../utils/validate.js';
-import validator from '../validators/medicineImport.validator.js';
+import validator from '../validators/medicine-import.validator.js';
 
 // Kế thừa
 // Cấu hình multer để xử lý file upload (lưu trong memory)

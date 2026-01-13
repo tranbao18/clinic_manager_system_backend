@@ -1,4 +1,4 @@
-import dao from '../dao/purchaseTransaction.dao.js';
+import dao from '../dao/purchase-transaction.dao.js';
 
 class PurchaseTransactionController {
   async create(req, res) {

@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import TokenBlacklist from '../src/models/tokenBlacklist.model.js';
+import TokenBlacklist from '../src/models/token-blacklist.model.js';
 
 const authMiddleware = (roles = []) => {
   if (typeof roles === 'string') roles = [roles];

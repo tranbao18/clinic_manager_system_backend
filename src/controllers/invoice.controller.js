@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 
 import dao from '../dao/invoice.dao.js';
-import medicalRecordDao from '../dao/medicalRecord.dao.js';
+import medicalRecordDao from '../dao/medical-record.dao.js';
 import notificationDao from '../dao/notification.dao.js';
-import MedicineImport from '../models/medicineImport.model.js';
+import MedicineImport from '../models/medicine-import.model.js';
 import InvoiceService from '../services/invoice.service.js';
 
 // Kế thừa

@@ -1,4 +1,4 @@
-import PurchaseTransaction from '../models/purchaseTransaction.model.js';
+import PurchaseTransaction from '../models/purchase-transaction.model.js';
 import BaseDAO from './base.dao.js';
 
 class PurchaseTransactionDAO extends BaseDAO {

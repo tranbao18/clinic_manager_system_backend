@@ -41,7 +41,7 @@ router.get('/stream', (req, res) => {
         });
         res.write(':ok\n\n');
 
-        const { addClient } = require('../utils/notificationBroadcaster.js');
+        const { addClient } = require('../utils/notification-broadcaster.js');
         addClient(res, payload);
 
         const keepAlive = setInterval(() => {

@@ -2,7 +2,7 @@ import XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 
 import dao from '../dao/medicine.dao.js';
-import MedicineImport from '../models/medicineImport.model.js';
+import MedicineImport from '../models/medicine-import.model.js';
 import MedicineService from '../services/medicine.service.js';
 
 class MedicineController {

@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 
 import Medicine from '../models/medicine.model.js';
-import MedicineImport from '../models/medicineImport.model.js';
+import MedicineImport from '../models/medicine-import.model.js';
 import Employee from '../models/employee.model.js';
-import dao from '../dao/medicineImport.dao.js';
+import dao from '../dao/medicine-import.dao.js';
 
 class MedicineImportService {
   static async importWithTransaction({ imports, user }) {

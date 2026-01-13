@@ -1,6 +1,6 @@
 import Notification from '../models/notification.model.js';
 import BaseDAO from './base.dao.js';
-import { broadcastNotification } from '../utils/notificationBroadcaster.js';
+import { broadcastNotification } from '../utils/notification-broadcaster.js';
 
 class NotificationDAO extends BaseDAO {
   constructor() {

@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
 import MedicineDAO from '../dao/medicine.dao.js';
-import MedicineImportDAO from '../dao/medicineImport.dao.js';
-import PurchaseTransactionDAO from '../dao/purchaseTransaction.dao.js';
+import MedicineImportDAO from '../dao/medicine-import.dao.js';
+import PurchaseTransactionDAO from '../dao/purchase-transaction.dao.js';
 
 class MedicineService {
     async importMedicines(medicines) {
