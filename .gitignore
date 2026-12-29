@@ -1,0 +1,13 @@
+node_modules/
+
+# Env thật: không bao giờ commit
+.env
+.env.*
+config.env
+!.env.example
+
+# Logs
+logs/
+*.log
+
+.vercel
